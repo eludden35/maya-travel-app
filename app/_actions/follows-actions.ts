@@ -8,7 +8,7 @@ import {
   type FollowResult,
   type UnfollowResult,
 } from "@/lib/follows";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action wrappers for the follow graph (Bead tripplanner-s3a.2).
@@ -25,7 +25,7 @@ import { isUuid } from "@/lib/uuid";
  */
 
 export async function followAction(profileId: string): Promise<FollowResult> {
-  if (!isUuid(profileId)) {
+  if (!isRecordId(profileId)) {
     return { ok: false, error: "profile_not_found" };
   }
   const result = await followProfile(profileId);
@@ -38,7 +38,7 @@ export async function followAction(profileId: string): Promise<FollowResult> {
 export async function unfollowAction(
   profileId: string,
 ): Promise<UnfollowResult> {
-  if (!isUuid(profileId)) {
+  if (!isRecordId(profileId)) {
     return { ok: true };
   }
   const result = await unfollowProfile(profileId);

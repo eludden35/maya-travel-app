@@ -1,18 +1,21 @@
 /**
  * Post and report fields, shared by the post forms (client) and the post and
- * report Server Actions (server), so it stays free of Supabase and
+ * report Server Actions (server), so it stays free of backend and
  * `server-only` imports (Bead tripplanner-2o5.6).
  *
- * The database is the authority: the RPCs in
- * `supabase/migrations/20261105201232_trip_posts_and_reports.sql` clean up
+ * The backend is the authority: the functions in convex/posts.ts clean up
  * line breaks, trim, validate and answer with a status. The limits and
  * reasons here mirror them so a form can say so up front;
  * `lib/post-fields.test.ts` fails when the two drift apart.
  */
 
-import type { Database } from "@/database.types";
-
-export type ReportReason = Database["public"]["Enums"]["report_reason"];
+export type ReportReason =
+  | "harassment"
+  | "hate"
+  | "private_info"
+  | "sexual"
+  | "spam"
+  | "other";
 
 export const POST_BODY_MAX = 2000;
 export const REPORT_NOTE_MAX = 500;

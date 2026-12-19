@@ -5,7 +5,7 @@ import { updateTripAction } from "@/app/_actions/trips-actions";
 import { TripForm } from "@/app/trips/_components/trip-form";
 import { requireProfileFor } from "@/lib/profiles";
 import { getTripById } from "@/lib/trips";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 export const metadata: Metadata = {
   title: "Edit trip · Jettison",
@@ -22,9 +22,9 @@ export default async function EditTripPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const profile = await requireProfileFor(isUuid(id) ? `/trips/${id}/edit` : "/");
+  const profile = await requireProfileFor(isRecordId(id) ? `/trips/${id}/edit` : "/");
 
-  if (!isUuid(id)) {
+  if (!isRecordId(id)) {
     notFound();
   }
   const trip = await getTripById(id);

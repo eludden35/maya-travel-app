@@ -3,6 +3,7 @@
 # `allowBuilds` is the pnpm 11 setting; `ignoredBuiltDependencies` keeps
 # pnpm 10 (e.g. a host that ignores `packageManager`) quiet.
 allowBuilds:
+  esbuild: true
   sharp: false
   unrs-resolver: false
 ignoredBuiltDependencies:

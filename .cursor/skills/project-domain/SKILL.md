@@ -104,19 +104,19 @@ Until tables exist, a rough mapping:
 - `trips` → trip rows owned by an organizer; carries the `visibility` enum.
 - `trip_members` → membership join table with role.
 - `join_requests` → pending requests from non-members to join `public` / `unlisted` trips.
-- `expenses` → costs attached to a trip with a payer. **Members-only RLS.**
-- `expense_shares` → per-member shares of an expense. **Members-only RLS.**
-- `settlements` → append-only records of members paying each other outside the app; a void is a reversing row. **Members-only RLS.**
-- `payouts` → recorded money movements. **Members-only RLS.**
+- `expenses` → costs attached to a trip with a payer. **Members-only reads.**
+- `expense_shares` → per-member shares of an expense. **Members-only reads.**
+- `settlements` → append-only records of members paying each other outside the app; a void is a reversing row. **Members-only reads.**
+- `payouts` → recorded money movements. **Members-only reads.**
 - `posts` → in-trip posts; carries the `pending_media` / `pending_review` / `published` / `rejected` state.
 - `post_images` → image rows attached to posts; carries the `pending_review` / `approved` / `rejected` state and the moderation decision reference.
 - `comments`, `reactions`, `notifications` → social interaction tables.
-- `dm_threads`, `dm_messages` → direct messages, with the gating predicate enforced in RLS.
+- `dm_threads`, `dm_messages` → direct messages, with the gating predicate enforced in the Convex functions.
 - `moderation_decisions` → audit-grade approve/reject records by moderators.
 - `reports` → user-filed reports against any of the above.
 - `blocks`, `mutes` → per-user safety primitives.
 
-Schema lands in Supabase migrations. RLS ships in the same migration as the table — see `supabase-security.mdc` and the `project-supabase` skill.
+Schema lives in `convex/schema.ts` (camelCase tables, e.g. `tripMembers`, `expenseShares`). Each table ships with the functions that guard it — see `convex-security.mdc`.
 
 ## Naming reminder
 

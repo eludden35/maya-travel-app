@@ -7,8 +7,8 @@ import {
 } from "@/lib/expense-fields";
 import { parseMoney } from "@/lib/money";
 
-const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const A = "aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa";
+const B = "bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb";
 
 function form(entries: [string, string][]): FormData {
   const data = new FormData();

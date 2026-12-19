@@ -1,15 +1,15 @@
 /**
  * Invite-link fields, shared by the organizer's invite panel (client) and the
  * invite Server Actions, pages and route (server), so it stays free of
- * Supabase and `server-only` imports (Bead tripplanner-2o5.1).
+ * backend and `server-only` imports (Bead tripplanner-2o5.1).
  *
- * The database is the authority: `create_trip_invite` in
- * `supabase/migrations/20261103200000_trip_invites.sql` accepts 1 to 30 days
+ * The backend is the authority: `invites.create` in convex/invites.ts
+ * accepts 1 to 30 days
  * and 1 to 50 uses. The choices here are a subset of that, and the defaults
  * are the founder's (test plan §12 Q6).
  */
 
-/** 128 random bits as unpadded base64url, the shape the database makes. */
+/** 128 random bits as unpadded base64url, the shape the backend makes. */
 const INVITE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
 
 export function isInviteToken(value: unknown): value is string {

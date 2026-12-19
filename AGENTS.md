@@ -27,20 +27,20 @@ Single entry point for humans and AI agents working in this repo.
 
 ## Stack
 
-Locked in [`docs/adr/0001-framework-choice.md`](docs/adr/0001-framework-choice.md):
+Framework in [`docs/adr/0001-framework-choice.md`](docs/adr/0001-framework-choice.md); backend in [`docs/adr/0003-convex-backend.md`](docs/adr/0003-convex-backend.md) (Convex replaced Supabase on 2026-12-19):
 
-- **Backend:** Supabase — Auth, Postgres, **Row-Level Security (RLS)**.
+- **Backend:** **Convex** — schema in [`convex/schema.ts`](convex/schema.ts), one file of functions per domain in [`convex/`](convex/). Every read and write goes through a function; **authorization lives in the functions**, starting from `currentUserId(ctx)` ([`convex/lib/auth.ts`](convex/lib/auth.ts)) and the shared checks in [`convex/lib/trips.ts`](convex/lib/trips.ts). There is no RLS backstop, so a function that skips a check leaks: see [`.cursor/rules/convex-security.mdc`](.cursor/rules/convex-security.mdc). `convex/_generated/` is codegen output from `npx convex dev`; commit it, never edit it.
 - **Web framework:** **Next.js 16 App Router** (TypeScript, strict). Docs for the installed version ship in `node_modules/next/dist/docs/`. Check an API there before you use it, since it may have changed since your training data. `agentRules: false` in [`next.config.ts`](next.config.ts) stops `next dev` from writing its own block into this file.
-- **Server-side auth:** **`@supabase/ssr`** + `@supabase/supabase-js`. Cookie-based sessions; [`proxy.ts`](proxy.ts) (Next.js 16 — formerly `middleware.ts`) refreshes on every request. See [`lib/supabase/{server,client,middleware}.ts`](lib/supabase/).
+- **Auth:** **Convex Auth** core with Jettison's own 6-digit email-code method ([`convex/auth.ts`](convex/auth.ts), component [`convex/emailCode/`](convex/emailCode/)), emails through Resend. It binds to Convex Auth's `@internal` `bindMethod`: **on any `@convex-dev/auth` upgrade, check `convex/auth.ts` first.** Next.js side: `@convex-dev/auth/ssr` httpOnly cookies, refreshed by [`proxy.ts`](proxy.ts) (Next.js 16 — formerly `middleware.ts`); Server Components and Server Actions call Convex as the signed-in user through [`lib/convex/server.ts`](lib/convex/server.ts).
 - **Styling + tokens:** **Tailwind CSS v4** with the `@theme` block in [`app/globals.css`](app/globals.css) as the single source of truth for design tokens (warm palette, type ramp, spacing scale).
 - **Type system:** Fraunces (display) + Inter (text) + JetBrains Mono (money tables only) — loaded via `next/font/google` in [`app/layout.tsx`](app/layout.tsx).
-- **Hosting:** **Vercel** (preview URLs per branch).
+- **Hosting:** **Vercel** (preview URLs per branch); the Vercel build runs `npx convex deploy --cmd 'pnpm build'` with the deployment's `CONVEX_DEPLOY_KEY`.
 - **Runtime + package manager:** **Node 24** ([`.nvmrc`](.nvmrc)) and **pnpm 11** (`packageManager` in [`package.json`](package.json)).
-- **Environments (2026-10-29):** local Supabase in Docker (`supabase start`) for development. The hosted project `jettison` (`siaygwtwgvgjoircgpoa`) is **UAT**: test data only, invite-only via `private.onboarding_allowlist`. Production gets a new project at launch.
-- **Tests / CI (2026-10-29):** **Vitest** (unit, `lib/**/*.test.ts`), **pgTAP** ([`supabase/tests/database/`](supabase/tests/database/), `supabase test db`) and **Playwright** (mobile smoke in [`e2e/`](e2e/), sign-in codes read from the local Mailpit inbox). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs all three plus `pnpm check:secrets` on every PR. It applies migrations to UAT on `main` once the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` repo secrets exist; after that, nobody pushes migrations from a laptop.
+- **Environments (2026-12-19):** each developer's own Convex dev deployment (`npx convex dev`). The Convex project `jettison` is **UAT**: test data only, invite-only via the allow-list (`npx convex run admin:allowlistAdd`). Production gets a new project at launch.
+- **Tests / CI (2026-12-19):** **Vitest** runs unit tests (`lib/**/*.test.ts`) and the **Convex function tests** (`convex/**/*.test.ts`, `convex-test`, in-memory) that replaced pgTAP; **Playwright** (mobile smoke in [`e2e/`](e2e/)) runs against a seeded deployment with `E2E_TESTING=1`, reading sign-in codes through [`convex/testing.ts`](convex/testing.ts). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs typecheck (app and `convex/`), lint, `pnpm test` and `pnpm check:secrets` on every PR, and e2e once `CONVEX_DEPLOY_KEY_CI` is set.
 - **Errors:** **Sentry** (`@sentry/nextjs`), on only when `NEXT_PUBLIC_SENTRY_DSN` is set. SDK 11 ignores `sendDefaultPii`, so [`lib/sentry-options.ts`](lib/sentry-options.ts) sets `dataCollection` and scrubs every event: no IP address, email address, cookie, request body or query string reaches Sentry (UAT entry E4).
 
-For App Router conventions (Server Components default, Server Actions, Route Handlers, and the hard rule against `SUPABASE_SECRET_KEY` in client-bundled modules), see [`.cursor/rules/typescript-react.mdc`](.cursor/rules/typescript-react.mdc). For deep Supabase patterns, read the workspace **Supabase skill** before changing schema or auth code.
+For App Router conventions (Server Components default, Server Actions, Route Handlers, and the hard rule against server secrets in client-bundled modules), see [`.cursor/rules/typescript-react.mdc`](.cursor/rules/typescript-react.mdc). Before changing schema, functions or auth, read [`.cursor/rules/convex-security.mdc`](.cursor/rules/convex-security.mdc) and the Convex docs that ship with the installed version in `node_modules/convex/docs/`.
 
 ## Issue tracking — Beads (`bd`)
 
@@ -56,7 +56,7 @@ For App Router conventions (Server Components default, Server Actions, Route Han
 - **Plan first.** Use Cursor Plan mode for any non-trivial task (3+ steps, or architectural / security / data-model decisions).
 - **Per-chunk task file:** [`tasks/todo.md`](tasks/todo.md) — checkable plan, progress, and a short Review section. Link the active Bead ID at the top when applicable.
 - **Lessons:** [`tasks/lessons.md`](tasks/lessons.md) — append a dated pattern + fix after every user correction. If a mistake repeats, tighten a Cursor rule or skill.
-- **Proof before "done":** evidence (typecheck, tests, logs, repro) is required before marking work complete. For a migration, typecheck, lint and a clean `db push` are not proof: pgTAP tests must exercise its policies as anon and as two signed-in users (`supabase test db`). See [`.cursor/rules/project-workflow.mdc`](.cursor/rules/project-workflow.mdc) and the `project-orchestration` skill.
+- **Proof before "done":** evidence (typecheck, tests, logs, repro) is required before marking work complete. For a backend change, typecheck, lint and a clean `convex dev` push are not proof: `convex-test` cases must call the new or changed functions as anonymous and as two signed-in users and check every refusal (`pnpm test:convex`). See [`.cursor/rules/project-workflow.mdc`](.cursor/rules/project-workflow.mdc) and the `project-orchestration` skill.
 
 ## Virtual software team (perspectives, not personas)
 
@@ -73,7 +73,7 @@ These are perspectives to think through, not separate chat personas, unless you 
 
 - **Cursor artifacts** under `.cursor/rules/` and `.cursor/skills/` use the **`project-`** filename prefix (deliberately neutral, independent of the product brand "Jettison" so a future rename or rebrand is cheap).
 - **Architecture Decision Records (ADRs):** `docs/adr/NNNN-title.md`, sequential and dated; status one of Proposed / Accepted / Superseded.
-- **Supabase migrations** are the source of truth for schema. RLS ships in the same migration as the table.
+- **`convex/schema.ts`** is the source of truth for the data model. A new table ships with the functions that guard it and their `convex-test` cases in the same change. Add fields as `v.optional(...)` first, then backfill (`@convex-dev/migrations` for large tables).
 
 ## Where to look first
 

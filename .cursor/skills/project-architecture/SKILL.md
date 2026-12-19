@@ -3,6 +3,8 @@ name: project-architecture
 description: Architect-level guidance for this repo — boundaries (server vs client), Supabase as source of truth, threat model, evolution path from MVP to payments/webhooks, and ADR template. Use when designing a new module, choosing where logic should run, modeling who can read/write what under RLS, weighing tradeoffs across modules, or writing/updating an Architecture Decision Record at docs/adr/.
 ---
 
+> **Backend changed (2026-12-19, [ADR 0003](../../../docs/adr/0003-convex-backend.md)):** Supabase was replaced by Convex. Where this skill says Postgres, RLS, `auth.uid()`, buckets or the secret key, read: Convex tables, authorization inside Convex functions (`currentUserId(ctx)` + `convex/lib/trips.ts`), Convex file storage, and `CONVEX_DEPLOY_KEY`. The boundaries, threat model and the ADR 0002 hard rules are unchanged; the enforcement point moved. Current rules: [`convex-security.mdc`](../../rules/convex-security.mdc).
+
 # Project architecture
 
 This skill expresses the **architecture lens** from `project-team-lenses.mdc`. Use it when planning anything that crosses a boundary — server vs client, table vs edge function, organizer vs participant, ours vs payment provider.
@@ -96,7 +98,7 @@ create policy "expenses_select_members" on expenses
 -- NO branch for visibility = 'public'. Period.
 ```
 
-This rule is checklisted in [`.cursor/rules/supabase-security.mdc`](../../../.cursor/rules/supabase-security.mdc) and [`.cursor/rules/project-review-checklist-sql.mdc`](../../../.cursor/rules/project-review-checklist-sql.mdc). Any migration touching a money table that consults a `visibility` column or social-grant table fails review.
+This rule is checklisted in [`.cursor/rules/convex-security.mdc`](../../../.cursor/rules/convex-security.mdc) Any money read that consults `visibility` or a social-grant table fails review.
 
 ### Materialized feed considerations (post-MVP, not now)
 
