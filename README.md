@@ -67,7 +67,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the checks and 
 | UAT | Project `jettison`, production deployment: test data only, invite-only | Vercel, `noindex` |
 | Production | A new project at launch | Vercel |
 
-Vercel deploys the backend with the frontend: set the build command to `npx convex deploy --cmd 'pnpm build'` and add the deployment's `CONVEX_DEPLOY_KEY` to the Vercel project. Administrator tasks are internal functions, run from the Convex dashboard or the CLI:
+Vercel deploys the backend with the frontend. The Convex project `jettison` is connected through Vercel's Convex integration (Vercel → Storage), which sets `CONVEX_DEPLOY_KEY` for Production and Preview. [`vercel.json`](vercel.json) makes every build run `npx convex deploy --cmd 'pnpm build'`, which pushes `convex/` and hands the deployment URL to the Next.js build as `NEXT_PUBLIC_CONVEX_URL`. Each preview gets its own empty Convex deployment, seeded with `seed:run`. Administrator tasks are internal functions, run from the Convex dashboard or the CLI:
 
 ```bash
 npx convex run admin:allowlistAdd '{"entry":"tester@example.org"}'   # or "@domain.tld"
