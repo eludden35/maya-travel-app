@@ -11,12 +11,12 @@ import {
   createTripInvite,
   revokeTripInvite,
 } from "@/lib/trip-invites";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action wrappers for invite links (Bead tripplanner-2o5.1), shaped
  * like `app/_actions/trips-actions.ts`: ids from the client are checked with
- * `isUuid`, `revalidatePath` and redirects live here, and every message is
+ * `isRecordId`, `revalidatePath` and redirects live here, and every message is
  * written here, so no database text reaches the browser.
  *
  * Rate limiting happens inside each RPC (`trip_invite`, `trip_join`), in the
@@ -36,7 +36,7 @@ export async function createTripInviteAction(
   _previous: InviteFormState,
   formData: FormData,
 ): Promise<InviteFormState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { error: INVITE_COPY.not_found };
   }
   const result = await createTripInvite(tripId, readInviteSettings(formData));
@@ -53,7 +53,7 @@ export async function replaceTripInviteAction(
   expiresInDays: number,
   maxUses: number,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { error: INVITE_COPY.not_found };
   }
   const result = await createTripInvite(tripId, { expiresInDays, maxUses });
@@ -68,7 +68,7 @@ export async function revokeTripInviteAction(
   tripId: string,
   inviteId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId) || !isUuid(inviteId)) {
+  if (!isRecordId(tripId) || !isRecordId(inviteId)) {
     return { error: INVITE_COPY.not_found };
   }
   const result = await revokeTripInvite(inviteId);

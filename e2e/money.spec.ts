@@ -7,13 +7,13 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { signInCodeFor } from "./support/mailpit";
+import { signInCodeFor, tripPath } from "./support/convex";
 import { signIn } from "./support/sign-in";
 
-// Seed data (supabase/seed.sql): Alice organizes the public Joshua Tree trip,
+// Seed data (convex/seed.ts): Alice organizes the public Joshua Tree trip,
 // which Bob isn't in, and the Amalfi trip, which Bob is in, with 36 costs.
-const JOSHUA_TREE = "/trips/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const AMALFI = "/trips/cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const JOSHUA_TREE = tripPath("Joshua Tree climbing");
+const AMALFI = tripPath("Amalfi coast reunion");
 
 const OLIVE = "Olive Organizer";
 const BEN = "Ben Bridge";

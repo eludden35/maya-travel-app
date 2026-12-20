@@ -18,7 +18,7 @@ When the lens applies to your current step, **read the matching role skill** and
 
 ## What "applying a lens" looks like
 
-- **Architecture:** What's the boundary? Where does this run (server vs client)? Who owns this data under RLS? What's the failure mode?
+- **Architecture:** What's the boundary? Where does this run (server vs client)? Which Convex function guards this data, and what does it check? What's the failure mode?
 - **PM:** What user-visible outcome ships? What's IN/OUT? What's the acceptance slice? What Bead does this close?
 - **UI/UX:** Who is the user (organizer vs participant) and on what device? Happy path + empty/loading/error/permission states. Does the visual choice extend the product's distinctive language, or default to template SaaS? Contrast, focus, tap targets.
 - **Code review:** Correctness, security (especially auth + payments + PII), maintainability, tests, performance.

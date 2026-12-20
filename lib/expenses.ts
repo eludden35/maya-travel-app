@@ -1,21 +1,19 @@
 import "server-only";
 
-import type { Database } from "@/database.types";
-import { DataAccessError } from "@/lib/errors";
+import { api } from "@/convex/_generated/api";
+import { readQuery, runMutation } from "@/lib/convex/server";
 import type { Share } from "@/lib/money";
-import { toFailure, toResult, type Failure } from "@/lib/rpc-result";
-import { createClient } from "@/lib/supabase/server";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
+import { statusFailure, statusResult, type Failure } from "@/lib/rpc-result";
 
 /**
  * Server-only expense helpers (Bead tripplanner-2o5.2).
  *
- * Every write goes through an RPC in
- * `supabase/migrations/20261103160000_expenses.sql`; clients can only read
- * `expenses` and `expense_shares`. Each RPC checks the caller and the whole
- * expense, charges the `expense_write` rate limit in the same transaction,
- * and answers with a status that the write helpers below turn into a result
- * union. Read helpers throw `DataAccessError` when a query fails.
+ * Backed by convex/money.ts. Each write function checks the caller and the
+ * whole expense, charges the `expense_write` rate limit in the same
+ * transaction, and answers with a status that the write helpers below turn
+ * into a result union. Read helpers throw `DataAccessError` when a call
+ * fails.
  *
  * Amounts are integer minor units of the trip's currency (`trips.currency`),
  * as in `lib/money.ts`: read what people type with `parseMoney` and show it
@@ -31,11 +29,11 @@ import { isUuid } from "@/lib/uuid";
  *   - once someone on an expense has left the trip, it can't be edited or
  *     deleted (`member_left`), so a settled balance never moves.
  *
- * Money-privacy note (ADR 0002): RLS returns these rows to the trip's members
- * only, whatever the trip's visibility; anyone else reads nothing.
+ * Money-privacy note (ADR 0002): the functions return these to the trip's
+ * members only, whatever the trip's visibility; anyone else reads nothing.
  */
 
-export type ExpenseSplit = Database["public"]["Enums"]["expense_split"];
+export type ExpenseSplit = "equal" | "exact";
 
 export type Expense = {
   id: string;
@@ -113,141 +111,94 @@ export type DeleteExpenseResult =
         | "unknown";
     };
 
-type ExpenseRow = Pick<
-  Database["public"]["Tables"]["expenses"]["Row"],
-  | "id"
-  | "trip_id"
-  | "payer_id"
-  | "description"
-  | "amount"
-  | "split"
-  | "created_by"
-  | "created_at"
-  | "updated_by"
-  | "updated_at"
-> & {
-  expense_shares: Pick<
-    Database["public"]["Tables"]["expense_shares"]["Row"],
-    "member_id" | "amount"
-  >[];
+type ExpenseRow = {
+  id: string;
+  trip_id: string;
+  payer_id: string;
+  description: string;
+  amount: number;
+  split: ExpenseSplit;
+  created_by: string | null;
+  created_at: string;
+  updated_by: string | null;
+  updated_at: string;
+  expense_shares: { member_id: string; amount: number }[];
 };
-
-const EXPENSE_COLUMNS =
-  "id, trip_id, payer_id, description, amount, split, created_by, created_at, updated_by, updated_at, expense_shares(member_id, amount)";
 
 /**
  * A trip's expenses with their shares, newest first. Returns `[]` unless the
  * viewer is a member, even on a public trip. Deleted expenses never appear.
  */
 export async function listTripExpenses(tripId: string): Promise<Expense[]> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return [];
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("expenses")
-    .select(EXPENSE_COLUMNS)
-    .eq("trip_id", tripId)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .order("id");
-
-  if (error) {
-    throw new DataAccessError("listTripExpenses", error);
-  }
-  return (data ?? []).map(toExpense);
+  return await readQuery(api.money.listExpenses, { tripId }, "listTripExpenses");
 }
 
-/**
- * One expense with its shares, for the edit form. `null` when it doesn't
- * exist, was deleted, or isn't in a trip the viewer belongs to.
- */
 export async function getExpense(expenseId: string): Promise<Expense | null> {
-  if (!isUuid(expenseId)) {
+  if (!isRecordId(expenseId)) {
     return null;
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("expenses")
-    .select(EXPENSE_COLUMNS)
-    .eq("id", expenseId)
-    .is("deleted_at", null)
-    .maybeSingle();
-
-  if (error) {
-    throw new DataAccessError("getExpense", error);
-  }
-  return data ? toExpense(data) : null;
+  return await readQuery(api.money.getExpense, { expenseId }, "getExpense");
 }
 
-/** Add an expense to a trip. Any member can add one, paid by any member. */
 export async function createExpense(
   tripId: string,
   input: ExpenseInput,
 ): Promise<CreateExpenseResult> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { ok: false, error: "not_found" };
   }
   const problem = expenseInputError(input);
   if (problem) {
     return { ok: false, error: problem };
   }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .rpc("create_expense", { p_trip_id: tripId, ...toRpcArgs(input) })
-    .single();
-
-  if (!error && data?.status === "ok" && data.expense_id) {
-    return { ok: true, expenseId: data.expense_id };
-  }
-  return toFailure(
+  const result = await runMutation(
+    api.money.createExpense,
+    { tripId, ...toArgs(input) },
     "createExpense",
-    data?.status ?? null,
-    error,
-    CREATE_EXPENSE_ERRORS,
   );
+  if (result?.status === "ok" && result.expenseId) {
+    return { ok: true, expenseId: result.expenseId };
+  }
+  return statusFailure("createExpense", result?.status ?? null, CREATE_EXPENSE_ERRORS);
 }
 
-/** Replace an expense's payer, description, amount, split and shares. */
 export async function updateExpense(
   expenseId: string,
   input: ExpenseInput,
 ): Promise<UpdateExpenseResult> {
-  if (!isUuid(expenseId)) {
+  if (!isRecordId(expenseId)) {
     return { ok: false, error: "not_found" };
   }
   const problem = expenseInputError(input);
   if (problem) {
     return { ok: false, error: problem };
   }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("update_expense", {
-    p_expense_id: expenseId,
-    ...toRpcArgs(input),
-  });
-  return toResult("updateExpense", data, error, UPDATE_EXPENSE_ERRORS);
+  const status = await runMutation(
+    api.money.updateExpense,
+    { expenseId, ...toArgs(input) },
+    "updateExpense",
+  );
+  return statusResult("updateExpense", status, UPDATE_EXPENSE_ERRORS);
 }
 
-/** Delete an expense for everyone in the trip. */
 export async function deleteExpense(
   expenseId: string,
 ): Promise<DeleteExpenseResult> {
-  if (!isUuid(expenseId)) {
+  if (!isRecordId(expenseId)) {
     return { ok: false, error: "not_found" };
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("delete_expense", {
-    p_expense_id: expenseId,
-  });
-  return toResult("deleteExpense", data, error, DELETE_EXPENSE_ERRORS);
+  const status = await runMutation(api.money.deleteExpense, { expenseId }, "deleteExpense");
+  return statusResult("deleteExpense", status, DELETE_EXPENSE_ERRORS);
 }
 
 /**
- * Catches what can't reach the RPC as typed, so it gets a typed error rather
- * than "unknown": amounts must be whole numbers of minor units, and an id
- * that isn't a UUID can't belong to a member. The RPC checks everything else
+ * Catches what can't reach the Convex function as typed, so it gets a typed
+ * error rather than "unknown": amounts must be whole numbers of minor units,
+ * and something that isn't a record id can't belong to a member. The
+ * function checks everything else
  * (ranges, duplicates, the description, whether an exact split adds up).
  */
 export function expenseInputError(
@@ -269,7 +220,7 @@ export function expenseInputError(
     input.split === "exact"
       ? input.shares.map((share) => share.memberId)
       : input.memberIds;
-  if (![input.payerId, ...memberIds].every(isUuid)) {
+  if (![input.payerId, ...memberIds].every(isRecordId)) {
     return "not_a_member";
   }
   return null;
@@ -297,20 +248,18 @@ export function toExpense(row: ExpenseRow): Expense {
   };
 }
 
-function toRpcArgs(input: ExpenseInput) {
+function toArgs(input: ExpenseInput) {
   return {
-    p_payer_id: input.payerId,
-    p_description: input.description,
-    p_amount: input.amount,
-    p_split: input.split,
-    p_member_ids:
+    payerId: input.payerId,
+    description: input.description,
+    amount: input.amount,
+    split: input.split,
+    memberIds:
       input.split === "exact"
         ? input.shares.map((share) => share.memberId)
         : [...input.memberIds],
-    p_amounts:
-      input.split === "exact"
-        ? input.shares.map((share) => share.amount)
-        : undefined,
+    amounts:
+      input.split === "exact" ? input.shares.map((share) => share.amount) : null,
   };
 }
 

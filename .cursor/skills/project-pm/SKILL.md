@@ -81,7 +81,7 @@ When a chunk is too big, look for cuts in this order:
 3. **Polish surface** — empty/error/loading states are not optional; "cosmetic delight" can be a follow-up.
 4. **Scope of who it serves** — organizer-only first, participant later (or vice versa).
 
-Never cut **security** (auth, RLS, secret boundaries) or **money correctness** (numeric precision, idempotency) to ship faster.
+Never cut **security** (auth, authorization checks, secret boundaries) or **money correctness** (numeric precision, idempotency) to ship faster.
 
 ## Open decisions to keep visible
 
@@ -100,7 +100,7 @@ Don't let these drift. If a chunk depends on one of them, **block** the chunk on
 ### Resolved decisions (don't re-litigate)
 
 - **Public product name**: **Jettison** (recorded in `AGENTS.md`).
-- **Web framework**: Next.js 16 App Router + TypeScript + Tailwind v4 + `@supabase/ssr` + Vercel — locked in [`docs/adr/0001-framework-choice.md`](../../../docs/adr/0001-framework-choice.md).
+- **Web framework**: Next.js 16 App Router + TypeScript + Tailwind v4 + Vercel, with a Convex backend (ADR 0003) — locked in [`docs/adr/0001-framework-choice.md`](../../../docs/adr/0001-framework-choice.md).
 - **Styling solution + token location**: Tailwind v4 + `@theme` block in `app/globals.css` — closed by ADR 0001.
 - **Product vision (social-first vs transactional-only)**: social-first — locked in [`docs/adr/0002-social-vision-pivot.md`](../../../docs/adr/0002-social-vision-pivot.md). Don't re-open without writing an ADR superseding 0002.
 

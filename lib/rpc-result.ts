@@ -1,5 +1,5 @@
 /**
- * Result unions for the status-returning write RPCs (Bead tripplanner-2o5.2;
+ * Result unions for the status-returning write functions (Bead tripplanner-2o5.2;
  * the pattern comes from the trip helpers in tripplanner-718, and
  * `lib/trips.ts` still keeps its own copy).
  *
@@ -44,4 +44,27 @@ export function toFailure<E extends string>(
   }
   console.error(`${operation} returned an unexpected status`, status);
   return { ok: false, error: "unknown" };
+}
+
+const CALL_FAILED = { message: "the call failed (see the log line above)" };
+
+/**
+ * `toResult` for a Convex mutation's status, where `null` means the call
+ * itself failed (`runMutation` in lib/convex/server.ts).
+ */
+export function statusResult<E extends string>(
+  operation: string,
+  status: string | null,
+  known: readonly E[],
+): { ok: true } | { ok: false; error: E | "unknown" } {
+  return toResult(operation, status, status === null ? CALL_FAILED : null, known);
+}
+
+/** `toFailure` for a Convex mutation's status; `null` means the call failed. */
+export function statusFailure<E extends string>(
+  operation: string,
+  status: string | null,
+  known: readonly E[],
+): { ok: false; error: E | "unknown" } {
+  return toFailure(operation, status, status === null ? CALL_FAILED : null, known);
 }

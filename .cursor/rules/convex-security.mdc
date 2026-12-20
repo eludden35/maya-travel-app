@@ -1,0 +1,50 @@
+---
+description: Non-negotiable Convex security patterns (authorization in functions, money privacy, image pre-moderation, secrets).
+globs: convex/**/*.ts, lib/convex/**/*.ts
+alwaysApply: false
+---
+
+# Convex security
+
+Replaces `supabase-security.mdc` (ADR 0003). There is no row-level security
+in Convex: **every public function is the security boundary**, and nothing
+else stands behind it.
+
+## Identity
+
+- The caller is `await currentUserId(ctx)` ([`convex/lib/auth.ts`](../../convex/lib/auth.ts)). Never take "who is asking" from an argument (the old `try_consume_rate_limit(p_profile_id, ...)` bug let anyone spend anyone's quota).
+- Signed-out callers get `"unauthorized"` (writes) or an empty / `null` answer (reads). Never throw for an expected refusal: return the status string the Next.js data layer knows.
+- Admin-only operations are `internalMutation` / `internalQuery` (see [`convex/admin.ts`](../../convex/admin.ts)): only the deployment's admin key reaches them. Never add a public "is admin" flag check as a substitute.
+
+## Authorization checklist for every public function
+
+- Take ids as `v.string()` and normalize with `normalizeId(ctx, table, id)`: a malformed or foreign id is `not_found`, never a validation crash that reveals shape.
+- Check membership with the helpers in [`convex/lib/trips.ts`](../../convex/lib/trips.ts) (`isTripMember`, `allAreMembers`, `blockedEitherWay`, `blockedWithTrip`, `inviteProblem`) before reading or writing anything trip-scoped. Strangers get `not_found`; members without the right role get `forbidden`. Keep that order: it decides what a stranger can learn.
+- Validate after authorization and before charging the rate limit (`consumeRateLimit`), so refused input never spends quota. Charge in the same mutation as the write.
+- Bound every read: `.withIndex(...)` plus `.take(n)` / `.paginate()` / an early `break`. Never `.filter()` as a substitute for an index on a growing table.
+- A new public function ships with `convex-test` cases (`convex/*.test.ts`) calling it as anonymous, as a stranger and as each allowed role, covering every refusal status.
+
+## Hard rules from ADR 0002 (social vision pivot)
+
+Non-negotiable unless an ADR supersedes [`docs/adr/0002-social-vision-pivot.md`](../../docs/adr/0002-social-vision-pivot.md).
+
+### 1. Money data is never readable by non-trip-members
+
+Expenses, shares, settlements, balances and any future monetary data are read only in [`convex/money.ts`](../../convex/money.ts) (and the ledger-derived names in `trips.formerMembers`), and every one of those reads starts with `isTripMember`. They **never** consult `trips.visibility`, follows, or any social grant. A public trip exposes its itinerary, photos and posts, never amounts. `money.test.ts` → "money privacy" keeps this true; extend it for any new money read.
+
+A public money-shaped artifact (say, a charity trip's total) needs its own table and functions and a new ADR, never a relaxation of these reads.
+
+### 2. Every uploaded image is pre-moderated and invisible until approved
+
+[`convex/images.ts`](../../convex/images.ts): an image is readable (row or storage URL) only by its uploader and moderators until a moderator approves it. EXIF is stripped server-side (sharp, `lib/images.ts`) **before** the bytes are stored. The CSAM scan (s3a.5) and the moderator queue UI are P0 gates for photo posts. AI classification may raise throughput, never replace the human review floor. Never return `ctx.storage.getUrl()` for a pending or rejected image to anyone else, and never store a storage URL in a table (store the `Id<"_storage">`).
+
+## Sign-in
+
+- The email-code method ([`convex/auth.ts`](../../convex/auth.ts), [`convex/emailCode/`](../../convex/emailCode/)) stores only a hash of the code, expires it after 10 minutes, burns it after 5 wrong guesses and limits sends per address. Keep all four if you touch it.
+- `AUTH_LOG_CODES=1` and `E2E_TESTING=1` are for local and CI deployments only. Either on a hosted deployment lets anyone with log or admin access sign in as anyone.
+- It binds to Convex Auth's `@internal` `bindMethod`. On any `@convex-dev/auth` upgrade, re-read that file and run `pnpm test:convex` and the e2e sign-in.
+
+## Secrets
+
+- Server secrets live on the Convex deployment (`npx convex env set`), read through `env` from `./_generated/server`: `RESEND_API_KEY`, `SENDER_EMAIL`. Never commit them, never put them behind `NEXT_PUBLIC_`.
+- `CONVEX_DEPLOY_KEY` belongs to Vercel and CI only. `pnpm check:secrets` fails if a `"use client"` module can reach it or `lib/convex/*`.

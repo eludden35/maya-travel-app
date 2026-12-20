@@ -17,10 +17,10 @@ import {
   viewerStanding,
 } from "@/lib/trip-money";
 
-const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const GONE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const A = "aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa";
+const B = "bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb";
+const C = "cccccccccccc4ccc8ccccccccccccccc";
+const GONE = "dddddddddddd4ddd8ddddddddddddddd";
 
 const members = [
   { profile_id: A, display_name: "Alice" },

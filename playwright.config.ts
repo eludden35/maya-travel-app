@@ -1,10 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end smoke tests against the local Supabase stack (`supabase start`)
- * on a phone-sized Chromium viewport. Locally this reuses `pnpm dev` if it's
- * already running; CI builds once and serves with `pnpm start`. The sign-in
- * code is read from Mailpit, the local stack's inbox.
+ * End-to-end smoke tests on a phone-sized Chromium viewport, against the
+ * Convex deployment this folder is linked to (seeded with `npx convex run
+ * seed:run`, with E2E_TESTING=1 set on it). Locally this reuses `pnpm dev`
+ * if it's already running; CI builds once and serves with `pnpm start`.
+ * Sign-in codes come from the deployment's test hook (e2e/support/convex.ts).
  */
 export default defineConfig({
   testDir: "e2e",

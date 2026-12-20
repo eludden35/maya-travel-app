@@ -6,10 +6,10 @@ import { ModeratorLink } from "@/app/_components/moderator-link";
 import { getBlockedProfileIds } from "@/lib/blocks";
 import { getFollowCounts } from "@/lib/follows";
 import {
+  isSignedIn,
   listDiscoverableProfilesExcluding,
   requireProfile,
 } from "@/lib/profiles";
-import { createClient } from "@/lib/supabase/server";
 import { formatTripDates } from "@/lib/trip-dates";
 import { listTripsForViewer, type TripVisibility } from "@/lib/trips";
 
@@ -32,12 +32,7 @@ import { listTripsForViewer, type TripVisibility } from "@/lib/trips";
  * `/onboarding/handle` by `requireProfile()`.
  */
 export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!(await isSignedIn())) {
     return <AnonymousWelcome />;
   }
 
@@ -46,7 +41,7 @@ export default async function Home() {
   // Fetch the caller's blocked-id set first; the discover query uses it to
   // filter out blocked profiles. Two round-trips, but the home page is
   // signed-in only and the blocked set is small (Bead tripplanner-s3a.16).
-  const blockedIds = await getBlockedProfileIds(profile.id);
+  const blockedIds = await getBlockedProfileIds();
 
   const [counts, discoverable, trips] = await Promise.all([
     getFollowCounts(profile.id),

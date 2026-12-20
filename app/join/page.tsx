@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 
 import { acceptTripInviteAction } from "@/app/_actions/trip-invites-actions";
 import { readInviteToken } from "@/lib/auth-flow";
-import { getCurrentProfile } from "@/lib/profiles";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, isSignedIn } from "@/lib/profiles";
 import { formatTripDates, formatTripLength } from "@/lib/trip-dates";
 import { getTripInvitePreview } from "@/lib/trip-invites";
 
@@ -42,11 +41,8 @@ export default async function JoinPage() {
     redirect(`/trips/${preview.tripId}`);
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user && !(await getCurrentProfile())) {
+  const signedIn = await isSignedIn();
+  if (signedIn && !(await getCurrentProfile())) {
     redirect("/onboarding/handle");
   }
 
@@ -107,7 +103,7 @@ export default async function JoinPage() {
         </p>
 
         <div className="sticky bottom-0 mt-auto -mx-6 flex flex-col gap-3 border-t border-hairline bg-paper/95 px-6 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-sm">
-          {user ? (
+          {signedIn ? (
             <JoinButton action={acceptTripInviteAction} />
           ) : (
             <Link

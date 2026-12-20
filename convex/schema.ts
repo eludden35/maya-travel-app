@@ -1,0 +1,264 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+/**
+ * Jettison's data model, ported from the Supabase migrations (see
+ * docs/adr/0003-convex-backend.md). Every read and write goes through a
+ * function in this directory; there is no direct table access from clients,
+ * so the authorization that RLS policies used to express lives in those
+ * functions (helpers in convex/lib/).
+ *
+ * Conventions:
+ * - A user is `Id<"users">`, created by Convex Auth on first sign-in. Every
+ *   reference to a person ("profile_id", "member_id", ...) is that id.
+ * - Amounts are integers in the trip currency's minor unit (cents), up to
+ *   99,999,999,999, which is well inside the safe-integer range.
+ * - Calendar dates are "yyyy-mm-dd" strings; instants are epoch milliseconds.
+ * - `_creationTime` stands in for `created_at`.
+ */
+
+export const tripVisibility = v.union(
+  v.literal("private"),
+  v.literal("unlisted"),
+  v.literal("public"),
+);
+export const tripMemberRole = v.union(v.literal("organizer"), v.literal("member"));
+export const expenseSplit = v.union(v.literal("equal"), v.literal("exact"));
+export const reportReason = v.union(
+  v.literal("harassment"),
+  v.literal("hate"),
+  v.literal("private_info"),
+  v.literal("sexual"),
+  v.literal("spam"),
+  v.literal("other"),
+);
+export const reportStatus = v.union(
+  v.literal("open"),
+  v.literal("resolved"),
+  v.literal("dismissed"),
+);
+export const imageState = v.union(
+  v.literal("pending_media"),
+  v.literal("pending_review"),
+  v.literal("approved"),
+  v.literal("rejected"),
+);
+export const rejectionReason = v.union(
+  v.literal("nudity"),
+  v.literal("violence"),
+  v.literal("minors"),
+  v.literal("csam"),
+  v.literal("unrelated_to_trip"),
+  v.literal("spam"),
+  v.literal("other"),
+);
+
+export default defineSchema({
+  /** One row per signed-in person. `email` is the verified sign-in address. */
+  users: defineTable({
+    email: v.optional(v.string()),
+  }).index("by_email", ["email"]),
+
+  /**
+   * The public identity, created by `profiles.completeOnboarding`. Handles
+   * are lowercase and never change. `isModerator` is set only by an
+   * administrator (`admin.setModerator`, from the dashboard or CLI).
+   */
+  profiles: defineTable({
+    userId: v.id("users"),
+    handle: v.string(),
+    displayName: v.string(),
+    bio: v.optional(v.string()),
+    isModerator: v.boolean(),
+    isDiscoverable: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_handle", ["handle"])
+    .index("by_discoverable", ["isDiscoverable"]),
+
+  follows: defineTable({
+    followerId: v.id("users"),
+    followeeId: v.id("users"),
+  })
+    .index("by_follower_followee", ["followerId", "followeeId"])
+    .index("by_followee", ["followeeId"]),
+
+  /** Only the blocker can read their blocks; the blocked party never learns. */
+  blocks: defineTable({
+    blockerId: v.id("users"),
+    blockedId: v.id("users"),
+  })
+    .index("by_blocker_blocked", ["blockerId", "blockedId"])
+    .index("by_blocked", ["blockedId"]),
+
+  mutes: defineTable({
+    muterId: v.id("users"),
+    mutedId: v.id("users"),
+  }).index("by_muter_muted", ["muterId", "mutedId"]),
+
+  /** Fixed-window write counters. Rules live in convex/lib/rateLimit.ts. */
+  rateLimitCounters: defineTable({
+    userId: v.id("users"),
+    surface: v.string(),
+    windowStart: v.number(),
+    count: v.number(),
+  })
+    .index("by_user_surface_window", ["userId", "surface", "windowStart"])
+    .index("by_window", ["windowStart"]),
+
+  tosAcceptances: defineTable({
+    userId: v.id("users"),
+    version: v.string(),
+    ip: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+  }).index("by_user_version", ["userId", "version"]),
+
+  /**
+   * Invite-only gate. `entry` is "*", "@domain.tld" or "person@domain.tld",
+   * lowercase. Managed with `admin.allowlistAdd` / `admin.allowlistRemove`.
+   */
+  onboardingAllowlist: defineTable({
+    entry: v.string(),
+    note: v.optional(v.string()),
+  }).index("by_entry", ["entry"]),
+
+  trips: defineTable({
+    organizerId: v.id("users"),
+    name: v.string(),
+    description: v.optional(v.string()),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.string()),
+    visibility: tripVisibility,
+    currency: v.string(),
+    updatedAt: v.number(),
+  }).index("by_organizer", ["organizerId"]),
+
+  tripMembers: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    role: tripMemberRole,
+    joinedAt: v.number(),
+  })
+    .index("by_trip_user", ["tripId", "userId"])
+    .index("by_user", ["userId"]),
+
+  /** Soft-deleted: `deletedAt` set means gone from every read. */
+  expenses: defineTable({
+    tripId: v.id("trips"),
+    payerId: v.id("users"),
+    description: v.string(),
+    amount: v.number(),
+    split: expenseSplit,
+    createdBy: v.optional(v.id("users")),
+    updatedBy: v.optional(v.id("users")),
+    updatedAt: v.number(),
+    deletedBy: v.optional(v.id("users")),
+    deletedAt: v.optional(v.number()),
+  }).index("by_trip", ["tripId"]),
+
+  /** Each expense's shares always add up to its amount (checked on write). */
+  expenseShares: defineTable({
+    expenseId: v.id("expenses"),
+    tripId: v.id("trips"),
+    memberId: v.id("users"),
+    amount: v.number(),
+  })
+    .index("by_expense", ["expenseId"])
+    .index("by_trip", ["tripId"]),
+
+  /** Append-only. A void is a new row that reverses another (`reversesId`). */
+  settlements: defineTable({
+    tripId: v.id("trips"),
+    fromId: v.id("users"),
+    toId: v.id("users"),
+    amount: v.number(),
+    reversesId: v.optional(v.id("settlements")),
+    createdBy: v.id("users"),
+  })
+    .index("by_trip", ["tripId"])
+    .index("by_reverses", ["reversesId"]),
+
+  /** At most one unrevoked invite per trip. */
+  tripInvites: defineTable({
+    tripId: v.id("trips"),
+    token: v.string(),
+    createdBy: v.id("users"),
+    expiresAt: v.number(),
+    maxUses: v.number(),
+    uses: v.number(),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_token", ["token"])
+    .index("by_trip", ["tripId"]),
+
+  tripPosts: defineTable({
+    tripId: v.id("trips"),
+    authorId: v.id("users"),
+    body: v.string(),
+    takenDownAt: v.optional(v.number()),
+    takenDownBy: v.optional(v.id("users")),
+  })
+    .index("by_trip", ["tripId"])
+    .index("by_author", ["authorId"]),
+
+  /**
+   * One report per reporter per target. `reportedText` keeps what was
+   * reported even after the post is deleted. A reporter never sees
+   * `decidedBy` or `decisionNote`.
+   */
+  reports: defineTable({
+    reporterId: v.optional(v.id("users")),
+    targetType: v.literal("trip_post"),
+    targetId: v.string(),
+    tripId: v.optional(v.id("trips")),
+    targetAuthorId: v.optional(v.id("users")),
+    reportedText: v.string(),
+    reason: reportReason,
+    note: v.optional(v.string()),
+    status: reportStatus,
+    decidedBy: v.optional(v.id("users")),
+    decidedAt: v.optional(v.number()),
+    decisionNote: v.optional(v.string()),
+  })
+    .index("by_status", ["status"])
+    .index("by_decided_at", ["decidedAt"])
+    .index("by_reporter_target", ["reporterId", "targetType", "targetId"])
+    .index("by_target_status", ["targetType", "targetId", "status"])
+    .index("by_trip", ["tripId"]),
+
+  /**
+   * Pre-moderated uploads (ADR 0002): EXIF is stripped before upload, and no
+   * one but the uploader and moderators can read an image until a moderator
+   * approves it.
+   */
+  images: defineTable({
+    uploaderId: v.id("users"),
+    storageId: v.id("_storage"),
+    state: imageState,
+    intendedUse: v.union(v.literal("avatar"), v.literal("post")),
+    rejectionReason: v.optional(rejectionReason),
+    bytes: v.number(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+    mimeType: v.union(
+      v.literal("image/jpeg"),
+      v.literal("image/webp"),
+      v.literal("image/png"),
+    ),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.id("users")),
+  })
+    .index("by_uploader", ["uploaderId"])
+    .index("by_state", ["state"]),
+
+  moderationDecisions: defineTable({
+    imageId: v.id("images"),
+    verdict: v.union(v.literal("approve"), v.literal("reject")),
+    rejectionReason: v.optional(rejectionReason),
+    notes: v.optional(v.string()),
+    reviewerKind: v.union(v.literal("human"), v.literal("system")),
+    reviewerId: v.optional(v.id("users")),
+    confidence: v.optional(v.number()),
+  }).index("by_image", ["imageId"]),
+});

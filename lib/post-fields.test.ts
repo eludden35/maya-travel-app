@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -13,36 +13,18 @@ import {
   reportReasonLabel,
 } from "@/lib/post-fields";
 
-/** Every migration, oldest first, as one string. */
-function migrations(): string {
-  const folder = new URL("../supabase/migrations/", import.meta.url);
-  return readdirSync(folder)
-    .filter((file) => file.endsWith(".sql"))
-    .sort()
-    .map((file) => readFileSync(new URL(file, folder), "utf8"))
-    .join("\n");
-}
-
-/** The body of the newest definition of a function, between its $$ quotes. */
-function newestFunctionBody(name: string): string {
-  const pattern = new RegExp(
-    String.raw`create\s+(?:or\s+replace\s+)?function\s+${name.replace(".", String.raw`\.`)}\s*\([\s\S]*?\$\$([\s\S]*?)\$\$`,
-    "gi",
-  );
-  const body = [...migrations().matchAll(pattern)].at(-1)?.[1];
-  if (body === undefined) {
-    throw new Error(`No migration defines ${name}()`);
-  }
-  return body;
+/** A Convex source file, as text. */
+function source(path: string): string {
+  return readFileSync(new URL(`../convex/${path}`, import.meta.url), "utf8");
 }
 
 describe("REPORT_REASONS", () => {
-  it("lists exactly the database's report reasons, in its order", () => {
-    const definition = migrations().match(
-      /create\s+type\s+public\.report_reason\s+as\s+enum\s*\(([\s\S]*?)\);/i,
+  it("lists exactly the backend's report reasons, in its order", () => {
+    const definition = source("schema.ts").match(
+      /export const reportReason = v\.union\(([\s\S]*?)\);/,
     );
     expect(definition).not.toBeNull();
-    const codes = [...definition![1].matchAll(/'([a-z_]+)'/g)].map(
+    const codes = [...definition![1].matchAll(/v\.literal\("([a-z_]+)"\)/g)].map(
       (match) => match[1],
     );
     expect(REPORT_REASONS.map((reason) => reason.code)).toEqual(codes);
@@ -59,16 +41,11 @@ describe("REPORT_REASONS", () => {
 });
 
 describe("limits", () => {
-  it("match the limits the RPCs check", () => {
-    expect(newestFunctionBody("public.create_trip_post")).toContain(
-      `is_valid_multiline_text(v_body, ${POST_BODY_MAX})`,
-    );
-    expect(newestFunctionBody("public.report_trip_post")).toContain(
-      `is_valid_multiline_text(v_note, ${REPORT_NOTE_MAX})`,
-    );
-    expect(newestFunctionBody("public.decide_report")).toContain(
-      `is_valid_multiline_text(v_note, ${DECISION_NOTE_MAX})`,
-    );
+  it("match the limits the backend checks", () => {
+    const posts = source("posts.ts");
+    expect(posts).toContain(`isValidMultilineText(body, ${POST_BODY_MAX})`);
+    expect(posts).toContain(`isValidMultilineText(note, ${REPORT_NOTE_MAX})`);
+    expect(posts).toContain(`isValidMultilineText(note, ${DECISION_NOTE_MAX})`);
   });
 });
 
@@ -81,7 +58,7 @@ describe("form readers", () => {
     return data;
   };
 
-  it("passes a post's text through as typed, for the RPC to clean", () => {
+  it("passes a post's text through as typed, for the backend to clean", () => {
     expect(readPostBody(form({ body: "  Landing at 3\r\n" }))).toBe(
       "  Landing at 3\r\n",
     );

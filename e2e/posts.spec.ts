@@ -1,12 +1,13 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { tripPath } from "./support/convex";
 import { signIn } from "./support/sign-in";
 
-// Seed data (supabase/seed.sql): Alice organizes the Lisbon trip, Bob is in
+// Seed data (convex/seed.ts): Alice organizes the Lisbon trip, Bob is in
 // it, and the founder is a moderator in no trip. Bob is also in Alice's
 // Amalfi trip, which has 26 notes.
-const LISBON = "/trips/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const AMALFI = "/trips/cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const LISBON = tripPath("Lisbon long weekend");
+const AMALFI = tripPath("Amalfi coast reunion");
 
 /** A signed-in page in its own browser context, recording any JS dialog. */
 async function personaPage(browser: Browser, email: string, dialogs: string[]) {

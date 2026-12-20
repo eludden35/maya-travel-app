@@ -9,13 +9,13 @@ import {
   deleteTripPost,
   reportTripPost,
 } from "@/lib/trip-posts";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action wrappers for trip notes and reports (Bead tripplanner-2o5.6).
  *
  * Same shape as `app/_actions/trips-actions.ts`: ids from the client are
- * checked with `isUuid` before anything reaches the database, and every
+ * checked with `isRecordId` before anything reaches the database, and every
  * message is written here, so no database text reaches the browser. The RPCs
  * charge their rate limits in the same transaction as the write, so these
  * wrappers don't call `withRateLimit`.
@@ -36,7 +36,7 @@ export async function createTripPostAction(
   previous: NoteFormState,
   formData: FormData,
 ): Promise<NoteFormState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { ...previous, error: NOTE_COPY.not_found };
   }
   const result = await createTripPost(tripId, readPostBody(formData));
@@ -51,7 +51,7 @@ export async function deleteTripPostAction(
   tripId: string,
   postId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId) || !isUuid(postId)) {
+  if (!isRecordId(tripId) || !isRecordId(postId)) {
     return { error: DELETE_COPY.not_found };
   }
   const result = await deleteTripPost(postId);
@@ -69,7 +69,7 @@ export async function reportTripPostAction(
   _previous: ReportFormState,
   formData: FormData,
 ): Promise<ReportFormState> {
-  if (!isUuid(tripId) || !isUuid(postId)) {
+  if (!isRecordId(tripId) || !isRecordId(postId)) {
     return { error: REPORT_COPY.not_found, reported: false };
   }
   const { reason, note } = readReport(formData);
