@@ -94,7 +94,7 @@ export function PlacePicker({
   const note = searching
     ? "Searching…"
     : listed
-      ? `${places.length === 1 ? "1 place" : `${places.length} places`} to pick from.`
+      ? `${places.length === 1 ? "1 place" : `${places.length} places`} to pick from. Not there? Add its state or country, or “national park”.`
       : !settled && found?.query === typed && found.note
         ? found.note
         : olderText

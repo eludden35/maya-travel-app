@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { searchKey } from "./lib/places";
 
 /**
  * Local development and end-to-end fixtures, ported from supabase/seed.sql:
@@ -61,7 +62,7 @@ async function trip(
   const label = `${name}, ${country}`;
   const placeId = await ctx.db.insert("geoPlaces", { key: `seed:${label}`, label, name, country, kind: "city", lat, lng });
   // So these can be searched for without a Geoapify key (local development and end-to-end tests).
-  await ctx.db.insert("geoSearches", { query: name.toLowerCase(), placeIds: [placeId], expiresAt: now + 30 * 86_400_000 });
+  await ctx.db.insert("geoSearches", { query: searchKey(name.toLowerCase()), placeIds: [placeId], expiresAt: now + 30 * 86_400_000 });
   const tripId = await ctx.db.insert("trips", {
     organizerId,
     currency: "USD",

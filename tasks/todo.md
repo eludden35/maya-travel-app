@@ -3,8 +3,8 @@
 **Decision:** founder, 2026-12-29. A trip's destination is picked from places that exist, and public trips need one.
 
 - [x] Search on the server (Geoapify), saved places with our own ids, picker with a pin preview, trip page map, privacy page.
-- [ ] Founder: create a Geoapify account and set `GEOAPIFY_API_KEY` on Convex **before** merging, or nobody can pick a place.
-- [ ] With the key set: check that an island, a national park and a landmark can be found.
+- [x] Founder: create a Geoapify account and set `GEOAPIFY_API_KEY` on Convex **before** merging, or nobody can pick a place.
+- [x] With the key set: check that an island, a national park and a landmark can be found. Bali, Santorini and the Eiffel Tower couldn't, so each search now asks two Geoapify endpoints.
 
 ---
 

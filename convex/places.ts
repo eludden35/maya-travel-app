@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, env, internalMutation } from "./_generated/server";
 import { profileOf } from "./lib/auth";
-import { placeArea, placeKind, readPlaces, type Place } from "./lib/places";
+import { placeArea, placeKind, readPlaces, searchKey, type Place } from "./lib/places";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { charLength, hasControlChars, trimLine } from "./lib/text";
 import { callerOf } from "./plan";
@@ -17,14 +17,20 @@ import { callerOf } from "./plan";
  * be somewhere this search found.
  */
 
-const GEOAPIFY = "https://api.geoapify.com/v1/geocode/autocomplete";
+const GEOAPIFY = "https://api.geoapify.com/v1/geocode";
+/**
+ * Both are asked every time. The first copes with half-typed words and typos
+ * but has never heard of Bali; the second knows islands and landmarks but
+ * only by their whole name.
+ */
+const SEARCHES = ["autocomplete", "search"];
 const TIMEOUT_MS = 6_000;
 const QUERY_MIN = 2;
 const QUERY_MAX = 80;
 /** More than are shown, because streets and buildings are dropped. */
 const ASKED = 20;
 const KEPT_MS = 30 * 86_400_000;
-/** "Nothing found" is worth asking again sooner. */
+/** "Nothing found", or only half an answer, is worth asking again sooner. */
 const EMPTY_KEPT_MS = 86_400_000;
 
 const foundPlace = v.object({
@@ -52,33 +58,40 @@ export const search = action({
     const key = env.GEOAPIFY_API_KEY;
     const known: SearchResult | null = await ctx.runMutation(internal.places.begin, {
       userId,
-      query,
+      query: searchKey(query),
       canAsk: Boolean(key),
     });
     if (known !== null) return known;
 
-    let places: Place[];
-    try {
-      const url = new URL(env.GEOAPIFY_URL ?? GEOAPIFY);
-      url.search = new URLSearchParams({
-        text: query,
-        format: "json",
-        lang: "en",
-        limit: String(ASKED),
-        apiKey: key!,
-      }).toString();
-      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      if (!response.ok) {
-        console.error("places.search: the provider answered", response.status);
-        return fail("unavailable");
+    const ask = async (path: string): Promise<unknown> => {
+      try {
+        const url = new URL(`${env.GEOAPIFY_URL ?? GEOAPIFY}/${path}`);
+        url.search = new URLSearchParams({
+          text: query,
+          format: "json",
+          lang: "en",
+          limit: String(ASKED),
+          apiKey: key!,
+        }).toString();
+        const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (response.ok) return await response.json();
+        console.error("places.search: the provider answered", path, response.status);
+      } catch (error) {
+        // The name only: a message can carry the address, and the key is in it.
+        console.error("places.search failed", path, error instanceof Error ? error.name : "unknown");
       }
-      places = readPlaces(await response.json());
-    } catch (error) {
-      // The name only: a message can carry the address, and the key is in it.
-      console.error("places.search failed", error instanceof Error ? error.name : "unknown");
-      return fail("unavailable");
-    }
-    return { status: "ok", places: await ctx.runMutation(internal.places.remember, { query, places }) };
+      return null;
+    };
+    const replies = (await Promise.all(SEARCHES.map(ask))).filter((reply) => reply !== null);
+    if (replies.length === 0) return fail("unavailable");
+    return {
+      status: "ok",
+      places: await ctx.runMutation(internal.places.remember, {
+        query: searchKey(query),
+        places: readPlaces(replies, query),
+        whole: replies.length === SEARCHES.length,
+      }),
+    };
   },
 });
 
@@ -133,9 +146,11 @@ export const remember = internalMutation({
         area: v.union(placeArea, v.null()),
       }),
     ),
+    /** False when one of the searches didn't answer. */
+    whole: v.boolean(),
   },
   returns: v.array(foundPlace),
-  handler: async (ctx, { query, places }) => {
+  handler: async (ctx, { query, places, whole }) => {
     const found = [];
     const placeIds = [];
     for (const place of places) {
@@ -158,7 +173,7 @@ export const remember = internalMutation({
     await ctx.db.insert("geoSearches", {
       query,
       placeIds,
-      expiresAt: Date.now() + (places.length > 0 ? KEPT_MS : EMPTY_KEPT_MS),
+      expiresAt: Date.now() + (whole && places.length > 0 ? KEPT_MS : EMPTY_KEPT_MS),
     });
     return found;
   },

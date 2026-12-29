@@ -13,11 +13,11 @@ const PARIS_TX = {
   result_type: "city", city: "Paris", county: "Lamar County", state: "Texas", country: "United States",
   lat: 33.6609, lon: -95.5555,
 };
-const labels = (...results: object[]) => readPlaces({ results }).map((p) => p.label);
+const labels = (...results: object[]) => readPlaces([{ results }], "").map((p) => p.label);
 
 describe("reading the provider's reply", () => {
   test("tells namesakes apart, and keeps the box around each", () => {
-    const [france, texas] = readPlaces({ results: [PARIS_FR, PARIS_TX] });
+    const [france, texas] = readPlaces([{ results: [PARIS_FR, PARIS_TX] }], "paris");
     expect(france).toEqual({
       label: "Paris, Ile-de-France, France", name: "Paris", country: "France", kind: "city",
       lat: 48.8534, lng: 2.3483, area: { west: 2.22, south: 48.81, east: 2.47, north: 48.9 },
@@ -63,14 +63,45 @@ describe("reading the provider's reply", () => {
     ).toEqual([]);
   });
 
+  // Taken from Geoapify's real answers, 2026-12-29.
+  test("the best known come first, guesses are dropped, and a landmark with no category must be famous", () => {
+    const row = (result_type: string, name: string, country: string, importance: number, more: object = {}) => ({
+      result_type, [result_type]: name, name, country, lat: importance * 50, lon: importance * 100,
+      rank: { importance, confidence: 1 }, ...more,
+    });
+    const names = (query: string, ...replies: object[][]) =>
+      readPlaces(replies.map((results) => ({ results })), query).map((p) => p.label);
+    expect(
+      names(
+        "bali",
+        [row("city", "Balikpapan", "Indonesia", 0.54), row("city", "Berlin", "Germany", 0.85, { rank: { importance: 0.85, confidence: 0 } })],
+        [row("amenity", "Bali Island", "Indonesia", 0.61, { category: "populated_place" }), row("state", "Bali", "Indonesia", 0.65)],
+      ),
+    ).toEqual(["Bali, Indonesia", "Bali Island, Indonesia", "Balikpapan, Indonesia"]);
+    expect(
+      names("brooklyn", [
+        row("city", "Brooklyn", "United States", 0.46, { state: "Illinois" }),
+        row("suburb", "Brooklyn", "United States", 0.74, { state: "New York", city: "New York" }),
+      ]),
+    ).toEqual(["Brooklyn, New York, United States", "Brooklyn, Illinois, United States"]);
+    expect(names("eiffel tower", [row("amenity", "Eiffel Tower", "France", 0.62), row("amenity", "Eiffel Storage", "France", 0.08)])).toEqual(["Eiffel Tower, France"]);
+    // Munich comes with no importance, only popularity.
+    expect(
+      names("munchen", [
+        row("suburb", "München", "Germany", 0, { rank: { popularity: 4, confidence: 1 } }),
+        row("city", "Munich", "Germany", 0, { rank: { popularity: 8.1, confidence: 1 } }),
+      ]),
+    ).toEqual(["Munich, Germany", "München, Germany"]);
+  });
+
   test("survives nonsense, and never makes a label that's too long", () => {
-    for (const reply of [null, 7, "x", {}, { results: 3 }, { results: [null, 1, {}] }]) expect(readPlaces(reply)).toEqual([]);
+    for (const reply of [null, 7, "x", {}, { results: 3 }, { results: [null, 1, {}] }]) expect(readPlaces([reply], "x")).toEqual([]);
     expect(labels({ ...PARIS_FR, lat: "48" }, { ...PARIS_FR, lat: 91 }, { ...PARIS_FR, lon: NaN })).toEqual([]);
     expect(labels({ ...PARIS_FR, city: "P".repeat(50), state: "S".repeat(50) })).toEqual([`${"P".repeat(50)}, France`]);
     expect(labels({ ...PARIS_FR, city: "P".repeat(200) })[0]).toHaveLength(80);
     // Over the date line a box spans the whole map, so it says nothing.
-    expect(readPlaces({ results: [{ ...PARIS_FR, bbox: { lon1: -180, lat1: 1, lon2: 180, lat2: 2 } }] })[0]!.area).toBeNull();
-    expect(readPlaces({ results: [{ ...PARIS_FR, bbox: { lon1: 1 } }] })[0]!.area).toBeNull();
+    expect(readPlaces([{ results: [{ ...PARIS_FR, bbox: { lon1: -180, lat1: 1, lon2: 180, lat2: 2 } }] }], "")[0]!.area).toBeNull();
+    expect(readPlaces([{ results: [{ ...PARIS_FR, bbox: { lon1: 1 } }] }], "")[0]!.area).toBeNull();
   });
 });
 
@@ -107,16 +138,17 @@ describe("searching", () => {
     expect(first.places.map((p) => p.label)).toEqual(["Paris, Ile-de-France, France", "Paris, Texas, United States"]);
     const [url, init] = provider.mock.calls[0]!;
     const asked = new URL(String(url));
-    expect(asked.origin).toBe("https://api.geoapify.com");
+    expect(asked.origin + asked.pathname).toBe("https://api.geoapify.com/v1/geocode/autocomplete");
+    expect(String(provider.mock.calls[1]![0])).toBe(String(url).replace("/autocomplete?", "/search?"));
     expect(Object.fromEntries(asked.searchParams)).toEqual({ text: "paris", format: "json", lang: "en", limit: "20", apiKey: "test-key" });
     expect(Object.keys(init!)).toEqual(["signal"]);
     expect(await search(t, sam, "paris")).toEqual(first);
-    expect(provider).toHaveBeenCalledTimes(1);
+    expect(provider).toHaveBeenCalledTimes(2);
 
     // A month on it asks again, and the places keep their ids.
     vi.advanceTimersByTime(31 * 86_400_000);
     expect(await search(t, sam, "paris")).toEqual(first);
-    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider).toHaveBeenCalledTimes(4);
     vi.advanceTimersByTime(31 * 86_400_000);
     expect(await t.mutation(internal.places.sweepSearches, {})).toBe(1);
   });
@@ -127,22 +159,37 @@ describe("searching", () => {
     provider.mockImplementation(async () => Response.json({ results: [] }));
     expect(await search(t, ann, "Lisbonnn")).toEqual({ status: "ok", places: [] });
     for (const text of ["", " p ", "x".repeat(81), "a\u0000b"]) expect((await search(t, ann, text)).status).toBe("invalid_query");
-    expect(provider).toHaveBeenCalledTimes(1);
+    expect(provider).toHaveBeenCalledTimes(2);
   });
 
   test("a provider that is down, slow or refusing is not remembered, and the key stays out of the logs", async () => {
     const t = newTest();
     const ann = await newMember(t, "ann");
-    provider.mockImplementationOnce(async () => new Response("no", { status: 429 }));
-    expect(await search(t, ann, "paris")).toEqual({ status: "unavailable", places: [] });
-    provider.mockImplementationOnce(async (url) => {
-      throw new TypeError(`could not reach ${String(url)}`);
-    });
-    expect((await search(t, ann, "paris")).status).toBe("unavailable");
-    provider.mockImplementationOnce(async () => new Response("<html>"));
-    expect((await search(t, ann, "paris")).status).toBe("unavailable");
+    const paris = async () => Response.json({ results: [PARIS_FR, PARIS_TX] });
+    const broken: (typeof fetch)[] = [
+      async () => new Response("no", { status: 429 }),
+      async (url) => {
+        throw new TypeError(`could not reach ${String(url)}`);
+      },
+      async () => new Response("<html>"),
+    ];
+    for (const down of broken) {
+      provider.mockImplementation(down);
+      expect(await search(t, ann, "paris")).toEqual({ status: "unavailable", places: [] });
+    }
+    provider.mockImplementation(paris);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("test-key");
     expect((await search(t, ann, "paris")).places).toHaveLength(2);
+
+    // One of the two is enough, but that answer is only kept for a day.
+    provider.mockImplementationOnce(broken[0]!);
+    expect((await search(t, ann, "paris, france")).places).toHaveLength(2);
+    provider.mockClear();
+    await search(t, ann, "paris, france");
+    expect(provider).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2 * 86_400_000);
+    await search(t, ann, "paris, france");
+    expect(provider).toHaveBeenCalledTimes(2);
   });
 
   test("without a key it says so, and asks nobody", async () => {
@@ -161,7 +208,7 @@ describe("searching", () => {
     expect((await search(t, ann, "one more")).status).toBe("rate_limited");
     expect((await search(t, ann, "place 1")).status).toBe("ok");
     expect((await search(t, sam, "one more")).status).toBe("ok");
-    expect(provider).toHaveBeenCalledTimes(121);
+    expect(provider).toHaveBeenCalledTimes(242);
   });
 });
 
