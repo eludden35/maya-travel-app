@@ -76,13 +76,13 @@ export function FollowButton({
   };
 
   const baseClasses =
-    "inline-flex items-center justify-center h-11 min-w-[7.5rem] px-4 rounded-full text-sm font-medium transition-opacity focus-visible:outline-2 focus-visible:outline-ember disabled:opacity-60";
+    "inline-flex items-center justify-center h-11 min-w-24 px-4 rounded-md text-sm font-medium transition-opacity focus-visible:outline-2 focus-visible:outline-ember disabled:opacity-60";
 
   // Distinct-by-default treatment per .cursor/skills/project-ui-ux:
   // unfollowed = ember confidence; followed = quiet card chip with hairline.
   const stateClasses = following
     ? "bg-card border border-hairline text-ink hover:bg-paper group"
-    : "bg-ember text-ink hover:opacity-90";
+    : "bg-ember text-paper hover:bg-ember/90";
 
   return (
     <span className="flex flex-col items-end gap-1">

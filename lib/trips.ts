@@ -36,6 +36,9 @@ export type Trip = {
   end_date: string | null;
   visibility: TripVisibility;
   currency: string;
+  destination: string | null;
+  vibes: string[];
+  stamp: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -49,11 +52,27 @@ export type TripMemberWithProfile = {
 
 export type TripWithMemberCount = Trip & { memberCount: number };
 
+/**
+ * A trip as a card. `faces`, `noteCount` and `expenseCount` are for members;
+ * an outsider's card has none of them.
+ */
+export type TripCard = TripWithMemberCount & {
+  faces: { profile_id: string; display_name: string }[];
+  noteCount: number | null;
+  expenseCount: number | null;
+};
+
 export type GetTripResult =
   | { ok: true; trip: Trip }
   | { ok: false; error: "not_found" | "unauthorized" | "unknown" };
 
-type TripDetailsError = "invalid_name" | "invalid_description" | "invalid_dates";
+type TripDetailsError =
+  | "invalid_name"
+  | "invalid_description"
+  | "invalid_dates"
+  | "invalid_destination"
+  | "invalid_vibes"
+  | "invalid_stamp";
 
 export type CreateTripResult =
   | { ok: true; tripId: string }
@@ -138,6 +157,16 @@ export async function listTripsForViewer(
   );
 }
 
+/** The viewer's trips as cards, newest first. */
+export async function listTripCards(): Promise<TripCard[]> {
+  return await readQuery(api.trips.cards, {}, "listTripCards");
+}
+
+/** The trips on someone's profile that the viewer may see. */
+export async function listProfileTrips(profileId: string): Promise<TripCard[]> {
+  return await readQuery(api.trips.forProfile, { profileId }, "listProfileTrips");
+}
+
 /**
  * One trip: public and unlisted trips for anyone holding the id, private
  * trips for their members. `null` when it doesn't exist or isn't visible.
@@ -196,6 +225,9 @@ export async function createTrip(
       description: details.description,
       startDate: details.startDate,
       endDate: details.endDate,
+      destination: details.destination,
+      vibes: details.vibes,
+      stamp: details.stamp,
     },
     "createTrip",
   );
@@ -224,6 +256,9 @@ export async function updateTrip(
       description: details.description,
       startDate: details.startDate,
       endDate: details.endDate,
+      destination: details.destination,
+      vibes: details.vibes,
+      stamp: details.stamp,
     },
     "updateTrip",
   );
@@ -261,6 +296,9 @@ const CREATE_TRIP_ERRORS: readonly Failure<CreateTripResult>[] = [
   "invalid_name",
   "invalid_description",
   "invalid_dates",
+  "invalid_destination",
+  "invalid_vibes",
+  "invalid_stamp",
   "invalid_currency",
   "rate_limited",
   "unauthorized",
@@ -269,6 +307,9 @@ const UPDATE_TRIP_ERRORS: readonly Failure<UpdateTripResult>[] = [
   "invalid_name",
   "invalid_description",
   "invalid_dates",
+  "invalid_destination",
+  "invalid_vibes",
+  "invalid_stamp",
   "not_found",
   "forbidden",
   "rate_limited",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useId, useRef } from "react";
 
 import type { ConfirmState } from "@/app/_actions/trips-actions";
@@ -72,13 +73,13 @@ export function ConfirmAction({
           {/* A balance refused this: send them to where it gets settled. The
               link is outside the modal's reach until the dialog closes. */}
           {state.error && state.settle ? (
-            <a
-              href="#settle-up"
+            <Link
+              href="?tab=money#settle-up"
               onClick={() => dialogRef.current?.close()}
               className="flex h-12 items-center justify-center rounded-md bg-ink font-medium text-paper hover:opacity-90"
             >
               Go to Settle up
-            </a>
+            </Link>
           ) : null}
           <div className="flex flex-col gap-3 pt-2">
             <button

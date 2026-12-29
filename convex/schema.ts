@@ -131,6 +131,12 @@ export default defineSchema({
     endDate: v.optional(v.string()),
     visibility: tripVisibility,
     currency: v.string(),
+    /** Where to, as the organizer writes it: "Lisbon, Portugal". */
+    destination: v.optional(v.string()),
+    /** Up to three of `TRIP_VIBES` (convex/lib/text.ts). */
+    vibes: v.optional(v.array(v.string())),
+    /** The words on the trip's postage stamp; derived when unset. */
+    stamp: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_organizer", ["organizerId"]),
 

@@ -1,0 +1,23 @@
+import Link from "next/link";
+
+import { AccountMenu } from "@/components/jettison/account-menu";
+import type { ProfileRow } from "@/lib/profiles";
+
+export function TopBar({ profile }: { profile: ProfileRow }) {
+  return (
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-hairline bg-paper/90 px-4 py-2 backdrop-blur-sm lg:justify-end lg:px-6">
+      <Link
+        href="/"
+        className="inline-flex min-h-11 items-center font-display text-xl text-ink lg:hidden"
+      >
+        Jettison
+      </Link>
+      <AccountMenu
+        id={profile.id}
+        name={profile.display_name}
+        handle={profile.handle}
+        isModerator={profile.is_moderator}
+      />
+    </header>
+  );
+}

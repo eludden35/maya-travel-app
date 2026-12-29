@@ -37,7 +37,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
 
   // Step 1: Bob pins a note.
   const bob = await personaPage(browser, "bob@example.com", dialogs);
-  await bob.goto(LISBON);
+  await bob.goto(`${LISBON}?tab=notes`);
   await bob.getByLabel("Write a trip note").fill(text);
   await bob.getByRole("button", { name: "Pin to trip" }).click();
   const bobsNote = noteFrom(bob, "Bob Okafor", suffix);
@@ -47,7 +47,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
 
   // Alice sees it with Bob's name and the time, then reports it (step 2).
   const alice = await personaPage(browser, "alice@example.com", dialogs);
-  await alice.goto(LISBON);
+  await alice.goto(`${LISBON}?tab=notes`);
   const seenByAlice = noteFrom(alice, "Bob Okafor", suffix);
   await expect(seenByAlice.getByText(text, { exact: true })).toBeVisible();
   await expect(seenByAlice.getByText(/Today, \d{1,2}:\d{2}/)).toBeVisible();
@@ -90,7 +90,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
   // Bob still sees his note, marked; Alice no longer sees it.
   await bob.reload();
   await expect(bobsNote.getByText("Taken down", { exact: true })).toBeVisible();
-  await alice.goto(LISBON);
+  await alice.goto(`${LISBON}?tab=notes`);
   await expect(alice.getByRole("heading", { name: "Trip notes" })).toBeVisible();
   await expect(alice.getByText(suffix)).toHaveCount(0);
 
@@ -114,7 +114,7 @@ test("S6-N9: a member pins and deletes a note on a trip with 26 notes", async ({
   const dialogs: string[] = [];
 
   const bob = await personaPage(browser, "bob@example.com", dialogs);
-  await bob.goto(AMALFI);
+  await bob.goto(`${AMALFI}?tab=notes`);
   await expect(bob.getByRole("article").nth(25)).toBeVisible();
 
   await bob.getByLabel("Write a trip note").fill(text);

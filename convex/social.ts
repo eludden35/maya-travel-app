@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
+import { countFollows } from "./lib/follows";
 import { blockedEitherWay, normalizeId } from "./lib/trips";
 
 /**
@@ -88,17 +89,7 @@ export const followCounts = query({
   handler: async (ctx, args) => {
     const profileId = normalizeId(ctx, "users", args.profileId);
     if (profileId === null) return { followers: 0, following: 0 };
-    const [followers, following] = await Promise.all([
-      ctx.db
-        .query("follows")
-        .withIndex("by_followee", (q) => q.eq("followeeId", profileId))
-        .take(8000),
-      ctx.db
-        .query("follows")
-        .withIndex("by_follower_followee", (q) => q.eq("followerId", profileId))
-        .take(8000),
-    ]);
-    return { followers: followers.length, following: following.length };
+    return await countFollows(ctx, profileId);
   },
 });
 

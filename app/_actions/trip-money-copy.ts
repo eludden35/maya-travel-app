@@ -14,12 +14,12 @@ export const EXPENSE_COPY = {
   invalid_shares: "Check the split: put at least one person in it.",
   not_a_member: "Someone in that split isn't in this trip now. Refresh and try again.",
   shares_mismatch: "Those shares don't add up to the amount yet.",
-  not_found: "This cost isn't available anymore.",
+  not_found: "This expense isn't available anymore.",
   forbidden:
-    "Only the person who paid, the person who added it or the organizer can change this cost.",
-  member_left: "Someone on this cost has left the trip, so it stays as it is.",
+    "Only the person who paid, the person who added it or the organizer can change this expense.",
+  member_left: "Someone on this expense has left the trip, so it stays as it is.",
   rate_limited:
-    "That's a lot of cost changes for one hour. Try again in a little while.",
+    "That's a lot of expense changes for one hour. Try again in a little while.",
   unauthorized: SESSION_ENDED,
   unknown: "Something went wrong, so that wasn't saved. Please try again.",
 } as const;

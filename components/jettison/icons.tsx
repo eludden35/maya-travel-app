@@ -1,0 +1,130 @@
+import type { ReactNode } from "react";
+
+/**
+ * Jettison's line glyphs, from the v0 design. All inherit `currentColor` and
+ * are decorative: the control or text beside them carries the name.
+ */
+type IconProps = { className?: string };
+
+function Glyph({
+  className = "h-5 w-5",
+  weight = 1.6,
+  children,
+}: IconProps & { weight?: number; children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={weight}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const HomeIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M3 11l9-7 9 7" />
+    <path d="M5 10v10h14V10" />
+  </Glyph>
+);
+export const TripsIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="6" width="18" height="14" rx="2" />
+    <path d="M8 6V4h8v2M3 11h18" />
+  </Glyph>
+);
+export const ProfileIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6" />
+  </Glyph>
+);
+export const PlusIcon = (p: IconProps) => (
+  <Glyph weight={2} {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Glyph>
+);
+export const BackIcon = (p: IconProps) => (
+  <Glyph weight={1.8} {...p}>
+    <path d="M15 6l-6 6 6 6" />
+  </Glyph>
+);
+export const ForwardIcon = (p: IconProps) => (
+  <Glyph weight={1.8} {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Glyph>
+);
+export const DownIcon = (p: IconProps) => (
+  <Glyph weight={2} {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </Glyph>
+);
+export const ArrowIcon = (p: IconProps) => (
+  <Glyph weight={2} {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Glyph>
+);
+export const CheckIcon = (p: IconProps) => (
+  <Glyph weight={3} {...p}>
+    <path d="M5 12l5 5L20 7" />
+  </Glyph>
+);
+export const CloseIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Glyph>
+);
+export const CardIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="6" width="18" height="13" rx="2" />
+    <path d="M3 10h18M7 15h4" />
+  </Glyph>
+);
+export const NoteIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="1.5" />
+    <path d="M7 10h10M7 14h6" />
+  </Glyph>
+);
+export const ReceiptIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6" />
+  </Glyph>
+);
+export const PinIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </Glyph>
+);
+export const ShieldIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" />
+    <path d="M9 12l2 2 4-4" />
+  </Glyph>
+);
+export const LockIcon = (p: IconProps) => (
+  <Glyph weight={1.8} {...p}>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 018 0v3" />
+  </Glyph>
+);
+export const LinkOnlyIcon = (p: IconProps) => (
+  <Glyph weight={1.8} {...p}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <path d="M3 3l18 18" />
+  </Glyph>
+);
+export const GlobeIcon = (p: IconProps) => (
+  <Glyph weight={1.8} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />
+  </Glyph>
+);

@@ -9,6 +9,7 @@ import { PostTime } from "@/app/_components/post-time";
 import { ConfirmAction } from "@/app/trips/_components/confirm-action";
 import { NoteComposer } from "@/app/trips/_components/note-composer";
 import { ReportNote } from "@/app/trips/_components/report-note";
+import { Avatar } from "@/components/jettison/avatar";
 import { DataAccessError } from "@/lib/errors";
 import { getTripPosts, type TripPost, type TripPostsPage } from "@/lib/trip-posts";
 
@@ -53,14 +54,14 @@ export async function TripNotes({
       <NoteComposer action={createTripPostAction.bind(null, tripId)} />
 
       {page === null ? (
-        <p className="rounded-2xl border border-hairline bg-card p-5 text-sm text-secondary">
+        <p className="rounded-xl border border-hairline bg-card p-5 text-sm text-secondary">
           The notes didn&apos;t load just now. Refresh the page to try again.
         </p>
       ) : page.posts.length === 0 ? (
         before ? (
           <p className="text-sm text-secondary">There are no older notes.</p>
         ) : (
-          <div className="flex flex-col gap-1 rounded-2xl border border-dashed border-hairline p-5 text-center">
+          <div className="flex flex-col gap-1 rounded-xl border border-dashed border-hairline p-5 text-center">
             <p className="font-display text-xl">No notes yet.</p>
             <p className="text-sm text-secondary">
               Pin the first one: flight times, where you&apos;re staying, the
@@ -80,7 +81,7 @@ export async function TripNotes({
 
       {page?.hasOlder && oldest ? (
         <Link
-          href={`/trips/${tripId}?before=${oldest.id}#notes`}
+          href={`/trips/${tripId}?tab=notes&before=${oldest.id}`}
           className="self-center inline-flex items-center min-h-11 px-4 rounded-md border border-hairline bg-card text-sm font-medium hover:bg-paper"
         >
           Show older notes
@@ -88,7 +89,7 @@ export async function TripNotes({
       ) : null}
       {before ? (
         <Link
-          href={`/trips/${tripId}#notes`}
+          href={`/trips/${tripId}?tab=notes`}
           className="self-center inline-flex items-center min-h-11 px-4 text-sm text-secondary underline underline-offset-4 hover:text-ink"
         >
           Back to the newest notes
@@ -108,8 +109,8 @@ export function TripNotesSkeleton() {
       <p className="sr-only" role="status">
         Loading notes…
       </p>
-      <div aria-hidden="true" className="h-40 rounded-2xl border border-hairline bg-paper animate-pulse" />
-      <div aria-hidden="true" className="h-28 rounded-2xl bg-card animate-pulse" />
+      <div aria-hidden="true" className="h-40 rounded-xl border border-hairline bg-paper animate-pulse" />
+      <div aria-hidden="true" className="h-28 rounded-xl bg-card animate-pulse" />
     </section>
   );
 }
@@ -118,7 +119,7 @@ function NoteCard({ post, tripId }: { post: TripPost; tripId: string }) {
   return (
     <article
       aria-label={`Note from ${post.author_display_name}`}
-      className={`flex flex-col gap-4 rounded-2xl border border-dashed p-5 ${
+      className={`flex flex-col gap-4 rounded-xl border border-dashed p-5 ${
         post.taken_down ? "border-error/40 bg-paper" : "border-hairline bg-card"
       }`}
     >
@@ -138,7 +139,8 @@ function NoteCard({ post, tripId }: { post: TripPost; tripId: string }) {
       </p>
 
       <footer className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
+        <Avatar id={post.author_id} name={post.author_display_name} />
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-display italic text-lg leading-tight wrap-anywhere">
             <span aria-hidden="true">— </span>
             {post.author_display_name}

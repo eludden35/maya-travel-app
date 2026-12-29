@@ -289,6 +289,11 @@ export function formatMoney(
   return `${sign}${symbol}${grouped}${fraction ? `.${fraction}` : ""}`;
 }
 
+/** The symbol `formatMoney` puts before an amount, for an amount field. */
+export function currencySymbol(currency: CurrencyCode): string {
+  return currencyInfo(currency).symbol;
+}
+
 /**
  * The plain decimal form of an amount ("1234.56") for an input's value when
  * editing. `parseMoney` reads it back to the same amount.

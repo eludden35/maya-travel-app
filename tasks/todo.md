@@ -1,3 +1,23 @@
+# MVP: the full v0 design
+
+**Decision:** founder, 2026-12-29. The MVP is the whole v0 design (`v0/eludden35-73ab3f27`), built in phases, one PR each. The plan is the "Jettison MVP build plan" doc.
+
+- [x] Phase 1: app shell, home, trips, trip page, add expense, pay, profile, moderation, in the v0 design.
+- [ ] Phase 2: photo posts, trip covers, avatars, feed. Photos show at once and are reviewed when reported (founder decision).
+- [ ] Phase 3: reactions and comments.
+- [ ] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
+- [ ] Phase 5: Explore with a real interactive map, and search. Needs a map provider.
+- [ ] Phase 6: account deletion, data export, a global sign-in email cap, accessibility pass, full UAT.
+
+Departures from the v0 design in phase 1:
+
+- Trips keep their id in the address. A readable one would put private trip names in links and make unlisted trips guessable.
+- "Pay my share" records a payment; it isn't a card checkout. Jettison doesn't move money.
+- No Itinerary tab: nothing in the plan or the backend covers it yet (open question for the founder).
+- Explore, search, alerts and messages stay out of navigation until their phases ship.
+
+---
+
 # Backend move: Supabase → Convex
 
 **Decision:** founder, 2026-12-19. Recorded in [`docs/adr/0003-convex-backend.md`](../docs/adr/0003-convex-backend.md). No Bead yet: file one for the follow-ups below.

@@ -4,8 +4,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
 import { consumeRateLimit } from "./lib/rateLimit";
-import { isSupportedCurrency, trimLine, tripDetailsProblem } from "./lib/text";
+import { isSupportedCurrency, trimLine, tripDetailsProblem, tripLookProblem } from "./lib/text";
 import {
+  blockedEitherWay,
   departureBlocker,
   isTripMember,
   iso,
@@ -27,6 +28,9 @@ export const tripRow = v.object({
   end_date: v.union(v.string(), v.null()),
   visibility: tripVisibility,
   currency: v.string(),
+  destination: v.union(v.string(), v.null()),
+  vibes: v.array(v.string()),
+  stamp: v.union(v.string(), v.null()),
   created_at: v.string(),
   updated_at: v.string(),
 });
@@ -41,6 +45,9 @@ export function toTripRow(trip: Doc<"trips">) {
     end_date: trip.endDate ?? null,
     visibility: trip.visibility,
     currency: trip.currency,
+    destination: trip.destination ?? null,
+    vibes: trip.vibes ?? [],
+    stamp: trip.stamp ?? null,
     created_at: iso(trip._creationTime),
     updated_at: iso(trip.updatedAt),
   };
@@ -74,20 +81,119 @@ export const listMine = query({
   handler: async (ctx, { limit }) => {
     const userId = await currentUserId(ctx);
     if (userId === null) return [];
-    const memberships = await ctx.db
-      .query("tripMembers")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .take(500);
-    const trips = (await Promise.all(memberships.map((m) => ctx.db.get(m.tripId))))
-      .filter((trip): trip is Doc<"trips"> => trip !== null)
-      .sort((a, b) => b._creationTime - a._creationTime)
-      .slice(0, Math.min(Math.max(Math.trunc(limit ?? 20), 1), 100));
+    const trips = (await tripsOf(ctx, userId)).slice(0, Math.min(Math.max(Math.trunc(limit ?? 20), 1), 100));
     return await Promise.all(
       trips.map(async (trip) => ({
         ...toTripRow(trip),
         memberCount: (await tripMemberRows(ctx, trip._id)).length,
       })),
     );
+  },
+});
+
+const COUNT_CAP = 100;
+const CARD_FACES = 4;
+
+const tripCard = v.object({
+  ...tripRow.fields,
+  memberCount: v.number(),
+  /** The first few people, organizer first, for the avatar stack. */
+  faces: v.array(v.object({ profile_id: v.string(), display_name: v.string() })),
+  /** Members only; `null` on a card for someone outside the trip. Capped at 100. */
+  noteCount: v.union(v.number(), v.null()),
+  expenseCount: v.union(v.number(), v.null()),
+});
+
+/**
+ * A trip as a card. Who's going, notes and expenses are for members only,
+ * on every visibility (ADR 0002), so an outsider's card carries none of them.
+ */
+async function toTripCard(ctx: QueryCtx, trip: Doc<"trips">, isMember: boolean) {
+  const rows = await tripMemberRows(ctx, trip._id);
+  if (!isMember) {
+    return {
+      ...toTripRow(trip),
+      memberCount: rows.length,
+      faces: [],
+      noteCount: null,
+      expenseCount: null,
+    };
+  }
+  const first = [...rows]
+    .sort(
+      (a, b) =>
+        Number(b.role === "organizer") - Number(a.role === "organizer") || a.joinedAt - b.joinedAt,
+    )
+    .slice(0, CARD_FACES);
+  const [profiles, notes, expenses] = await Promise.all([
+    Promise.all(first.map((row) => profileOf(ctx, row.userId))),
+    ctx.db
+      .query("tripPosts")
+      .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
+      .take(COUNT_CAP),
+    ctx.db
+      .query("expenses")
+      .withIndex("by_trip", (q) => q.eq("tripId", trip._id))
+      .order("desc")
+      .take(COUNT_CAP),
+  ]);
+  return {
+    ...toTripRow(trip),
+    memberCount: rows.length,
+    faces: profiles.flatMap((profile) =>
+      profile ? [{ profile_id: profile.userId as string, display_name: profile.displayName }] : [],
+    ),
+    noteCount: notes.filter((note) => note.takenDownAt === undefined).length,
+    expenseCount: expenses.filter((expense) => expense.deletedAt === undefined).length,
+  };
+}
+
+async function tripsOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"trips">[]> {
+  const memberships = await ctx.db
+    .query("tripMembers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(500);
+  return (await Promise.all(memberships.map((m) => ctx.db.get(m.tripId))))
+    .filter((trip): trip is Doc<"trips"> => trip !== null)
+    .sort((a, b) => b._creationTime - a._creationTime);
+}
+
+/** The caller's trips as cards, newest first (at most 60). */
+export const cards = query({
+  args: {},
+  returns: v.array(tripCard),
+  handler: async (ctx) => {
+    const userId = await currentUserId(ctx);
+    if (userId === null) return [];
+    const trips = (await tripsOf(ctx, userId)).slice(0, 60);
+    return await Promise.all(trips.map((trip) => toTripCard(ctx, trip, true)));
+  },
+});
+
+/**
+ * The trips on someone's profile, as far as the caller may know: their own
+ * all, else the trips they share, plus public trips that person organizes.
+ * Being a member of a public trip isn't public (the member list is
+ * members-only), so a public trip they merely joined is left out. Nothing
+ * across a block, either way.
+ */
+export const forProfile = query({
+  args: { profileId: v.string() },
+  returns: v.array(tripCard),
+  handler: async (ctx, args) => {
+    const viewerId = await currentUserId(ctx);
+    const profileId = normalizeId(ctx, "users", args.profileId);
+    if (viewerId === null || profileId === null) return [];
+    if (profileId !== viewerId && (await blockedEitherWay(ctx, viewerId, profileId))) return [];
+
+    const cards = [];
+    for (const trip of await tripsOf(ctx, profileId)) {
+      if (cards.length >= 24) break;
+      const shared = profileId === viewerId || (await isTripMember(ctx, trip._id, viewerId));
+      const publicHost = trip.visibility === "public" && trip.organizerId === profileId;
+      if (shared || publicHost) cards.push(await toTripCard(ctx, trip, shared));
+    }
+    return cards;
   },
 });
 
@@ -197,6 +303,9 @@ const details = {
   description: v.optional(v.union(v.string(), v.null())),
   startDate: v.optional(v.union(v.string(), v.null())),
   endDate: v.optional(v.union(v.string(), v.null())),
+  destination: v.optional(v.union(v.string(), v.null())),
+  vibes: v.optional(v.array(v.string())),
+  stamp: v.optional(v.union(v.string(), v.null())),
 };
 
 function cleanDetails(args: {
@@ -204,6 +313,9 @@ function cleanDetails(args: {
   description?: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  destination?: string | null;
+  vibes?: string[];
+  stamp?: string | null;
 }) {
   const description = trimLine(args.description);
   return {
@@ -211,6 +323,29 @@ function cleanDetails(args: {
     description: description.length > 0 ? description : null,
     startDate: args.startDate ?? null,
     endDate: args.endDate ?? null,
+    destination: trimLine(args.destination) || null,
+    vibes: args.vibes ?? [],
+    stamp: trimLine(args.stamp).toUpperCase() || null,
+  };
+}
+
+function detailsProblem(d: ReturnType<typeof cleanDetails>) {
+  return (
+    tripDetailsProblem(d.name, d.description, d.startDate, d.endDate) ??
+    tripLookProblem(d.destination, d.vibes, d.stamp)
+  );
+}
+
+/** The stored fields; `undefined` clears an optional one. */
+function detailsFields(d: ReturnType<typeof cleanDetails>) {
+  return {
+    name: d.name,
+    description: d.description ?? undefined,
+    startDate: d.startDate ?? undefined,
+    endDate: d.endDate ?? undefined,
+    destination: d.destination ?? undefined,
+    vibes: d.vibes.length > 0 ? d.vibes : undefined,
+    stamp: d.stamp ?? undefined,
   };
 }
 
@@ -224,7 +359,7 @@ export const create = mutation({
       return { status: "unauthorized", tripId: null };
     }
     const d = cleanDetails(args);
-    const problem = tripDetailsProblem(d.name, d.description, d.startDate, d.endDate);
+    const problem = detailsProblem(d);
     if (problem) return { status: problem, tripId: null };
     if (!isSupportedCurrency(args.currency)) return { status: "invalid_currency", tripId: null };
     if ((await consumeRateLimit(ctx, userId, "trip_create")) > 0) {
@@ -233,10 +368,7 @@ export const create = mutation({
     const now = Date.now();
     const tripId = await ctx.db.insert("trips", {
       organizerId: userId,
-      name: d.name,
-      description: d.description ?? undefined,
-      startDate: d.startDate ?? undefined,
-      endDate: d.endDate ?? undefined,
+      ...detailsFields(d),
       visibility: "private",
       currency: args.currency,
       updatedAt: now,
@@ -272,14 +404,11 @@ export const update = mutation({
     const found = await organizerTrip(ctx, args.tripId, userId);
     if ("status" in found) return found.status;
     const d = cleanDetails(args);
-    const problem = tripDetailsProblem(d.name, d.description, d.startDate, d.endDate);
+    const problem = detailsProblem(d);
     if (problem) return problem;
     if ((await consumeRateLimit(ctx, userId, "trip_write")) > 0) return "rate_limited";
     await ctx.db.patch(found.trip._id, {
-      name: d.name,
-      description: d.description ?? undefined,
-      startDate: d.startDate ?? undefined,
-      endDate: d.endDate ?? undefined,
+      ...detailsFields(d),
       updatedAt: Date.now(),
     });
     return "ok";

@@ -19,6 +19,7 @@ import type * as crons from "../crons.js";
 import type * as images from "../images.js";
 import type * as invites from "../invites.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_follows from "../lib/follows.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_text from "../lib/text.js";
 import type * as lib_trips from "../lib/trips.js";
@@ -47,6 +48,7 @@ declare const fullApi: ApiFromModules<{
   images: typeof images;
   invites: typeof invites;
   "lib/auth": typeof lib_auth;
+  "lib/follows": typeof lib_follows;
   "lib/rateLimit": typeof lib_rateLimit;
   "lib/text": typeof lib_text;
   "lib/trips": typeof lib_trips;

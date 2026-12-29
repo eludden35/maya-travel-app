@@ -199,6 +199,21 @@ export const reset = mutation({
   },
 });
 
+/** Forget how often `email` asked for a code. For convex/testing.ts only. */
+export const forgetSends = mutation({
+  args: { email: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { email }) => {
+    for (const row of await ctx.db
+      .query("sends")
+      .withIndex("by_email_window", (q) => q.eq("email", email.trim().toLowerCase()))
+      .take(100)) {
+      await ctx.db.delete(row._id);
+    }
+    return null;
+  },
+});
+
 /** The verified address of a user, or `null`. */
 export const emailOf = query({
   args: { userId: v.string() },

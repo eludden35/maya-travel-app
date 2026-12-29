@@ -87,6 +87,54 @@ export function tripDetailsProblem(
   return null;
 }
 
+export const TRIP_DESTINATION_MAX = 80;
+export const TRIP_STAMP_MAX = 20;
+export const TRIP_VIBES_MAX = 3;
+
+/** The moods a trip can carry, in picker order. */
+export const TRIP_VIBES = [
+  "City",
+  "Coast",
+  "Desert",
+  "Mountains",
+  "Snow",
+  "Pool",
+  "Hike",
+  "Drive",
+  "Food",
+  "Nightlife",
+  "Culture",
+  "Stars",
+  "Camping",
+  "Family",
+  "Slow",
+] as const;
+
+/** Rules for how a trip looks on a postcard: destination, vibes and stamp. */
+export function tripLookProblem(
+  destination: string | null,
+  vibes: readonly string[],
+  stamp: string | null,
+): "invalid_destination" | "invalid_vibes" | "invalid_stamp" | null {
+  if (
+    destination !== null &&
+    (charLength(destination) > TRIP_DESTINATION_MAX || hasControlChars(destination))
+  ) {
+    return "invalid_destination";
+  }
+  if (
+    vibes.length > TRIP_VIBES_MAX ||
+    new Set(vibes).size !== vibes.length ||
+    vibes.some((vibe) => !(TRIP_VIBES as readonly string[]).includes(vibe))
+  ) {
+    return "invalid_vibes";
+  }
+  if (stamp !== null && (charLength(stamp) > TRIP_STAMP_MAX || hasControlChars(stamp))) {
+    return "invalid_stamp";
+  }
+  return null;
+}
+
 export const MAX_AMOUNT = 99_999_999_999;
 
 export function isAmount(amount: number, min: number): boolean {

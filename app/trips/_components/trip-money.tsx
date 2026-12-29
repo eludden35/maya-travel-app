@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
@@ -8,11 +9,21 @@ import {
 } from "@/app/_actions/trip-money-actions";
 import { PostTime } from "@/app/_components/post-time";
 import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { BigMoney } from "@/app/trips/_components/big-money";
 import {
+  BIG_ACTION,
   ExpenseSheet,
   type SheetMember,
 } from "@/app/trips/_components/expense-sheet";
 import { PaymentSheet } from "@/app/trips/_components/payment-sheet";
+import { ScrollToHash } from "@/app/trips/_components/scroll-to-hash";
+import { Avatar } from "@/components/jettison/avatar";
+import {
+  ArrowIcon,
+  CardIcon,
+  PlusIcon,
+  ShieldIcon,
+} from "@/components/jettison/icons";
 import { DataAccessError } from "@/lib/errors";
 import { listTripExpenses, type Expense } from "@/lib/expenses";
 import { formatMoney, type CurrencyCode } from "@/lib/money";
@@ -40,7 +51,8 @@ import {
 import { getTripFormerMembers, type TripMemberWithProfile } from "@/lib/trips";
 
 const EYEBROW = "font-mono text-xs uppercase tracking-[0.2em] text-secondary";
-const SUBHEAD = "font-display text-2xl leading-tight";
+const FOOT_LINK =
+  "flex min-h-11 items-center justify-center gap-1.5 border-t border-hairline pt-3 text-sm font-medium text-ink hover:text-ember";
 const LEADER =
   "min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-secondary/60";
 const QUIET_BUTTON =
@@ -95,31 +107,52 @@ export async function TripMoney({
   const standing = viewerStanding(balances, payments, viewerId, expenses.length);
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
-  const sheetMembers: SheetMember[] = members.map((member) => ({
-    id: member.profile_id,
-    name: member.profile_id === viewerId ? "You" : member.display_name,
-  }));
+  const sheetMembers = toSheetMembers(members, viewerId);
   const others = sheetMembers.filter((member) => member.id !== viewerId);
   const record = recordPaymentAction.bind(null, tripId);
   const context: RowContext = { tripId, currency, viewerId, people, others };
 
   return (
-    <section
-      aria-labelledby="money"
-      className="flex flex-col gap-8 scroll-mt-6"
-    >
-      <div className="flex flex-col gap-3">
-        <h2 id="money" className={EYEBROW}>
-          Money <span className="text-ink">· {currency}</span>
-        </h2>
-        <Hero
-          standing={standing}
-          people={people}
-          currency={currency}
-          costCount={expenses.length}
-          total={total}
+    <section aria-labelledby="money" className="flex flex-col gap-5">
+      <ScrollToHash />
+      <h2 id="money" className="sr-only">
+        Money, in {currency}
+      </h2>
+      <Hero
+        standing={standing}
+        people={people}
+        currency={currency}
+        expenseCount={expenses.length}
+        total={total}
+      />
+
+      <Block id="settle-up" title="Settle up">
+        <SettleUp
+          payments={payments}
+          context={context}
+          record={record}
+          hasExpenses={expenses.length > 0}
         />
-      </div>
+        {others.length > 0 ? (
+          <Link href={`/trips/${tripId}/pay?other=1`} className={FOOT_LINK}>
+            Record another payment
+          </Link>
+        ) : null}
+      </Block>
+
+      <Block id="expenses" title="Expenses">
+        <ExpenseList
+          expenses={expenses}
+          context={context}
+          organizerId={organizerId}
+          memberIds={memberIds}
+          sheetMembers={sheetMembers}
+        />
+        <Link href={`/trips/${tripId}/expenses/new`} className={FOOT_LINK}>
+          <PlusIcon className="h-4 w-4 text-ember" />
+          Add expense
+        </Link>
+      </Block>
 
       {expenses.length > 0 || balances.some((balance) => balance.amount !== 0) ? (
         <Block id="balances" title="Balances">
@@ -127,57 +160,44 @@ export async function TripMoney({
         </Block>
       ) : null}
 
-      <Block id="settle-up" title="Settle up">
-        <SettleUp
-          payments={payments}
-          context={context}
-          record={record}
-          hasCosts={expenses.length > 0}
-        />
-      </Block>
-
-      <Block id="costs" title="Costs">
-        <CostList
-          expenses={expenses}
-          context={context}
-          organizerId={organizerId}
-          memberIds={memberIds}
-          sheetMembers={sheetMembers}
-        />
-      </Block>
-
       {history.length > 0 ? (
         <Block id="payments" title="Payments">
           <PaymentHistory history={history} context={context} />
         </Block>
       ) : null}
 
-      {/* The anchored bottom action bar stays with the money: it sticks only
-          while this section is on screen, and scrolls away before the notes. */}
-      <div className="sticky bottom-0 z-10 -mx-6 flex gap-3 border-t border-hairline bg-paper/95 px-6 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-sm">
-        <ExpenseSheet
-          action={saveExpenseAction.bind(null, tripId, null)}
-          currency={currency}
-          viewerId={viewerId}
-          members={sheetMembers}
-          draft={null}
-          trigger="Add a cost"
-          triggerClassName="h-12 flex-1 rounded-md bg-ink font-medium text-paper hover:opacity-90"
-        />
-        {others.length > 0 ? (
-          <PaymentSheet
-            action={record}
-            currency={currency}
-            viewerId={viewerId}
-            others={others}
-            suggestion={null}
-            trigger="Mark a payment"
-            triggerClassName="h-12 flex-1 rounded-md border border-hairline bg-card font-medium text-ink hover:bg-paper"
-          />
-        ) : null}
-      </div>
+      {standing.kind === "owes" ? (
+        <div className="sticky bottom-[calc(var(--tab-bar)+0.5rem)] z-10 lg:bottom-4">
+          <Link href={`/trips/${tripId}/pay`} className={BIG_ACTION}>
+            <span className="inline-flex items-center gap-3">
+              <CardIcon />
+              Pay my share
+            </span>
+            <span aria-hidden="true" className="inline-flex items-center gap-2 tabular-nums">
+              {formatMoney(standing.amount, currency)}
+              <ArrowIcon />
+            </span>
+          </Link>
+        </div>
+      ) : null}
+      <p className="flex items-start gap-2 px-1 text-xs text-secondary">
+        <ShieldIcon className="h-4 w-4 shrink-0 text-success" />
+        Only the people on this trip see amounts.
+      </p>
     </section>
   );
+}
+
+/** Everyone in the trip as the forms list them, the viewer as "You". */
+export function toSheetMembers(
+  members: TripMemberWithProfile[],
+  viewerId: string,
+): SheetMember[] {
+  return members.map((member) => ({
+    id: member.profile_id,
+    name: member.profile_id === viewerId ? "You" : member.display_name,
+    face: member.display_name,
+  }));
 }
 
 /** What the trip page shows while the money loads. */
@@ -202,7 +222,7 @@ export function TripMoneySkeleton() {
   );
 }
 
-async function loadMoney(tripId: string) {
+export async function loadMoney(tripId: string) {
   try {
     const [expenses, balances, settlements, formerMembers] = await Promise.all([
       listTripExpenses(tripId),
@@ -239,42 +259,41 @@ function Block({
   children: ReactNode;
 }) {
   return (
-    <div id={id} className="flex scroll-mt-6 flex-col gap-3">
-      <h3 className={SUBHEAD}>{title}</h3>
+    <div
+      id={id}
+      className="flex scroll-mt-24 flex-col gap-3 rounded-xl border border-hairline bg-paper p-4 sm:p-5"
+    >
+      <h3 className="font-display text-xl leading-tight text-ink">{title}</h3>
       {children}
     </div>
   );
 }
 
-/** The signature motif: the viewer's position, oversized, on a dark ticket. */
+/** The signature motif: the viewer's position, oversized, at the top. */
 function Hero({
   standing,
   people,
   currency,
-  costCount,
+  expenseCount,
   total,
 }: {
   standing: Standing;
   people: People;
   currency: CurrencyCode;
-  costCount: number;
+  expenseCount: number;
   total: number;
 }) {
   const names = (ids: readonly string[]) =>
     ids.length > 2
       ? `${ids.length} people`
       : listOf(ids.map((id) => ledgerName(people(id))));
-  const money =
-    standing.kind === "owes" || standing.kind === "owed"
-      ? formatMoney(standing.amount, currency)
-      : null;
 
   return (
-    <div className="relative flex flex-col gap-2 overflow-hidden rounded-2xl bg-ink p-6 text-paper">
+    <div className="relative flex flex-col items-center gap-2 overflow-hidden rounded-xl border border-hairline bg-paper p-6 text-center sm:p-8">
       {standing.kind === "settled" ? (
         <p
           aria-hidden="true"
-          className="animate-stamp absolute top-5 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-sm font-bold uppercase tracking-[0.2em] text-paper"
+          className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-xs font-bold tracking-[0.2em] text-ember uppercase"
         >
           Settled
         </p>
@@ -282,40 +301,30 @@ function Hero({
 
       {standing.kind === "empty" ? (
         <>
-          <p className="font-display text-4xl leading-tight">No costs yet.</p>
-          <p className="text-sm text-paper/80">
+          <p className="font-display text-4xl leading-tight text-ink">No expenses yet.</p>
+          <p className="max-w-sm text-sm text-secondary">
             Add the deposit, the groceries, the taxi from the airport. Everyone&apos;s
             share works itself out.
           </p>
         </>
       ) : standing.kind === "settled" ? (
         <>
-          <p className="pr-28 text-sm text-paper/80">This trip</p>
-          <p className="font-display text-5xl leading-none">Everyone&apos;s square.</p>
-          <p className="text-sm text-paper/80">This trip is settled. Nobody owes anybody.</p>
+          <p className="mt-6 font-display text-5xl leading-none text-ink">Everyone&apos;s square.</p>
+          <p className="text-sm text-secondary">This trip is settled. Nobody owes anybody.</p>
         </>
       ) : standing.kind === "square" ? (
         <>
-          <p className="text-sm text-paper/80">You</p>
-          <p className="font-display text-5xl leading-none">You&apos;re square.</p>
-          <p className="text-sm text-paper/80">
-            Others on this trip are still settling up.
-          </p>
+          <p className="font-display text-5xl leading-none text-ink">You&apos;re square.</p>
+          <p className="text-sm text-secondary">Others on this trip are still settling up.</p>
         </>
       ) : (
         <>
-          <p className="text-sm text-paper/80">
+          <p className="text-sm tracking-widest text-secondary uppercase">
             {standing.kind === "owes" ? "You owe" : "You're owed"}
           </p>
-          <p
-            className={`font-display leading-none tabular-nums wrap-anywhere ${
-              (money ?? "").length > 11 ? "text-5xl" : "text-7xl"
-            }`}
-          >
-            {money}
-          </p>
+          <BigMoney amount={standing.amount} currency={currency} />
           {standing.counterparts.length > 0 ? (
-            <p className="text-sm text-paper/80">
+            <p className="text-sm text-secondary">
               {standing.kind === "owes" ? "to " : "from "}
               {names(standing.counterparts)}
             </p>
@@ -323,10 +332,10 @@ function Hero({
         </>
       )}
 
-      {costCount > 0 ? (
-        <p className="mt-3 border-t border-paper/20 pt-3 font-mono text-sm tabular-nums text-paper/80">
-          {costCount === 1 ? "1 cost" : `${costCount} costs`} ·{" "}
-          {formatMoney(total, currency)} in all
+      {expenseCount > 0 ? (
+        <p className="mt-2 text-sm text-secondary">
+          {expenseCount === 1 ? "1 expense" : `${expenseCount} expenses`} ·{" "}
+          <span className="font-medium text-ink">{formatMoney(total, currency)}</span> in all
         </p>
       ) : null}
     </div>
@@ -343,7 +352,7 @@ function BalanceList({
   currency: CurrencyCode;
 }) {
   return (
-    <dl className="receipt-edge flex flex-col gap-2 bg-card px-5 pt-5 pb-8">
+    <dl className="receipt-edge flex flex-col gap-2 bg-card/60 px-4 pt-4 pb-7">
       {balances.map((balance) => {
         const person = people(balance.memberId);
         return (
@@ -369,21 +378,21 @@ function SettleUp({
   payments,
   context,
   record,
-  hasCosts,
+  hasExpenses,
 }: {
   payments: SuggestedPayment[];
   context: RowContext;
   record: Parameters<typeof PaymentSheet>[0]["action"];
-  hasCosts: boolean;
+  hasExpenses: boolean;
 }) {
   const { currency, viewerId, people, others } = context;
 
   if (payments.length === 0) {
     return (
-      <p className="rounded-2xl border border-hairline p-5 text-sm text-secondary">
-        {hasCosts
+      <p className="rounded-lg bg-card/50 p-4 text-sm text-secondary">
+        {hasExpenses
           ? "Nothing to settle. Everyone's square."
-          : "Nothing to settle yet. Suggested payments show up once there are costs."}
+          : "Nothing to settle yet. Suggested payments show up once there are expenses."}
       </p>
     );
   }
@@ -408,9 +417,10 @@ function SettleUp({
           return (
             <li
               key={`${payment.from}-${payment.to}`}
-              className="flex flex-col gap-3 rounded-2xl bg-card p-4"
+              className="flex flex-col gap-3 rounded-xl bg-card/60 p-4"
             >
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-center gap-3">
+                <Avatar id={payment.from} name={from.name} />
                 <span className="min-w-0 wrap-anywhere">{line}</span>
                 <span aria-hidden="true" className={LEADER} />
                 <span className="shrink-0 font-mono tabular-nums text-ink">{amount}</span>
@@ -449,7 +459,7 @@ function SettleUp({
   );
 }
 
-function CostList({
+function ExpenseList({
   expenses,
   context,
   organizerId,
@@ -464,14 +474,14 @@ function CostList({
 }) {
   if (expenses.length === 0) {
     return (
-      <p className="rounded-2xl border border-hairline p-5 text-sm text-secondary">
+      <p className="rounded-lg bg-card/50 p-4 text-sm text-secondary">
         Whoever paid for something adds it here, and it&apos;s split however you like.
       </p>
     );
   }
   const card = (expense: Expense) => (
     <li key={expense.id}>
-      <CostCard
+      <ExpenseCard
         expense={expense}
         context={context}
         access={expenseAccess(expense, {
@@ -489,7 +499,7 @@ function CostList({
       <ol className="flex flex-col gap-4">{expenses.slice(0, SHOWN_ROWS).map(card)}</ol>
       {older.length > 0 ? (
         <Fold
-          label={older.length === 1 ? "Show 1 older cost" : `Show ${older.length} older costs`}
+          label={older.length === 1 ? "Show 1 older expense" : `Show ${older.length} older expenses`}
         >
           <ol className="flex flex-col gap-4">{older.map(card)}</ol>
         </Fold>
@@ -498,7 +508,7 @@ function CostList({
   );
 }
 
-function CostCard({
+function ExpenseCard({
   expense,
   context,
   access,
@@ -512,8 +522,8 @@ function CostCard({
   const { tripId, currency, viewerId, people } = context;
   return (
     <article
-      aria-label={`Cost: ${expense.description}`}
-      className="receipt-edge flex flex-col gap-3 bg-card px-5 pt-5 pb-8"
+      aria-label={`Expense: ${expense.description}`}
+      className="receipt-edge flex flex-col gap-3 bg-card/60 px-4 pt-4 pb-7"
     >
       <header className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
@@ -570,14 +580,14 @@ function CostCard({
             triggerClassName={QUIET_DANGER}
             title={`Delete ${expense.description}?`}
             body="It comes off everyone's balance. This can't be undone."
-            confirmLabel="Delete cost"
+            confirmLabel="Delete expense"
             pendingLabel="Deleting…"
             cancelLabel="Keep it"
           />
         </div>
       ) : access === "frozen" ? (
         <p className="text-sm text-secondary">
-          Someone on this cost has left the trip, so it stays as it is.
+          Someone on this expense has left the trip, so it stays as it is.
         </p>
       ) : null}
     </article>

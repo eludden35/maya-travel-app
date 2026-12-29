@@ -216,3 +216,26 @@ export async function listDiscoverableProfilesExcluding(
     "listDiscoverableProfilesExcluding",
   );
 }
+
+/** Someone's profile page. */
+export type ProfilePage = Pick<
+  ProfileRow,
+  "id" | "handle" | "display_name" | "bio" | "created_at"
+> & {
+  followers: number;
+  following: number;
+  relation: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    followsYou: boolean;
+    isBlocking: boolean;
+  };
+};
+
+/**
+ * The profile behind `/profile/[handle]`. `null` when nobody has the handle
+ * or that person blocked the viewer; the two look the same on purpose.
+ */
+export async function getProfileByHandle(handle: string): Promise<ProfilePage | null> {
+  return await readQuery(api.profiles.byHandle, { handle }, "getProfileByHandle");
+}

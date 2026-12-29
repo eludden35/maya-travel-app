@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import {
   EXPENSE_COPY,
@@ -124,6 +125,32 @@ export async function recordPaymentAction(
   return { error: null, saved: previous.saved + 1 };
 }
 
+/**
+ * The same two saves from a screen of their own, which then go back to the
+ * trip's money. The redirect has to be part of the save: a recorded payment
+ * takes itself off the pay screen, form included, so nothing would be left in
+ * the browser to navigate, and the blank form invites recording it twice.
+ */
+export async function addExpenseAndReturnAction(
+  tripId: string,
+  previous: ExpenseFormState,
+  formData: FormData,
+): Promise<ExpenseFormState> {
+  const state = await saveExpenseAction(tripId, null, previous, formData);
+  if (state.saved === previous.saved) return state;
+  redirect(`/trips/${tripId}?tab=money`);
+}
+
+export async function recordPaymentAndReturnAction(
+  tripId: string,
+  previous: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
+  const state = await recordPaymentAction(tripId, previous, formData);
+  if (state.saved === previous.saved) return state;
+  redirect(`/trips/${tripId}?tab=money`);
+}
+
 export async function voidPaymentAction(
   tripId: string,
   settlementId: string,
@@ -151,8 +178,8 @@ async function tripCurrency(tripId: string): Promise<CurrencyCode | null> {
 }
 
 function revalidatePaths(tripId: string) {
-  revalidatePath("/");
-  revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/trips");
+  revalidatePath(`/trips/${tripId}`, "layout");
 }
 
 function expenseError(

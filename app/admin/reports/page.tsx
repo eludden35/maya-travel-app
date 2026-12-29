@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { decideReportAction } from "@/app/_actions/reports-actions";
 import { PostTime } from "@/app/_components/post-time";
 import { ReportDecision } from "@/app/admin/reports/_components/report-decision";
+import { AppShell } from "@/components/jettison/app-shell";
+import { ShieldIcon } from "@/components/jettison/icons";
+import { PageHeader } from "@/components/jettison/page-header";
 import { reportReasonLabel } from "@/lib/post-fields";
 import { requireProfileFor } from "@/lib/profiles";
 import { listDecidedReports, listOpenReports, type ReportRow } from "@/lib/reports";
 
 export const metadata: Metadata = {
-  title: "Reports · Jettison",
+  title: "Moderation · Jettison",
 };
 
 const HEADING =
-  "font-mono text-xs uppercase tracking-[0.2em] text-secondary";
+  "text-sm tracking-[0.12em] text-secondary uppercase";
 
 const NOTE_STATE: Record<string, string> = {
   up: "Still up",
@@ -47,26 +49,33 @@ export default async function ReportsPage() {
   ]);
 
   return (
-    <main className="flex flex-1 flex-col items-center px-6 pt-6 pb-12 bg-paper text-ink">
-      <div className="w-full max-w-xl flex flex-col gap-8">
-        <Link
-          href="/"
-          className="self-start inline-flex items-center gap-2 min-h-11 font-mono text-xs uppercase tracking-[0.2em] text-secondary hover:text-ink"
-        >
-          <span aria-hidden="true">←</span> Home
-        </Link>
+    <AppShell profile={profile}>
+      <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div>
+          <PageHeader title="Moderation" backHref="/" backLabel="Home" />
+          <div className="flex items-center gap-3 rounded-xl border border-hairline bg-card/50 px-4 py-3">
+            <ShieldIcon className="h-5 w-5 shrink-0 text-ember" />
+            <p className="text-sm text-secondary">
+              You&apos;re reviewing what people on trips have reported.
+            </p>
+          </div>
+        </div>
 
-        <header className="flex flex-col gap-2">
-          <p className={HEADING}>Moderation</p>
-          <h1 className="font-display text-4xl leading-tight">Reports</h1>
-          <p className="text-secondary" aria-live="polite">
+        <p
+          aria-live="polite"
+          className="flex items-baseline gap-3 rounded-xl border border-hairline bg-paper px-5 py-4"
+        >
+          <span className="font-display text-6xl leading-none tabular-nums text-ember">
+            {open.length}
+          </span>{" "}
+          <span className="font-display text-lg text-ink">
             {open.length === 0
-              ? "Nothing waiting. All quiet."
+              ? "waiting. All quiet."
               : open.length === 1
-                ? "1 report waiting."
-                : `${open.length} reports waiting.`}
-          </p>
-        </header>
+                ? "report waiting"
+                : "reports waiting"}
+          </span>
+        </p>
 
         {open.length > 0 ? (
           <section aria-labelledby="open-reports" className="flex flex-col gap-4">
@@ -90,7 +99,7 @@ export default async function ReportsPage() {
           {decided.length === 0 ? (
             <p className="text-sm text-secondary">No decisions yet.</p>
           ) : (
-            <ol className="rounded-2xl bg-card divide-y divide-hairline">
+            <ol className="rounded-xl border border-hairline bg-paper divide-y divide-hairline">
               {decided.map((report) => (
                 <li key={report.id} className="flex flex-col gap-1 px-4 py-3">
                   <p className="text-sm">
@@ -122,7 +131,7 @@ export default async function ReportsPage() {
           )}
         </section>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
@@ -133,7 +142,7 @@ function OpenReport({ report }: { report: ReportRow }) {
   return (
     <article
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-2xl bg-card p-5"
+      className="flex flex-col gap-4 rounded-xl border border-hairline bg-paper p-5"
     >
       <header className="flex flex-col gap-1">
         <h3 id={titleId} className="font-display text-2xl leading-tight">
@@ -155,7 +164,7 @@ function OpenReport({ report }: { report: ReportRow }) {
         </p>
       ) : null}
 
-      <figure className="flex flex-col gap-3 rounded-xl border border-dashed border-hairline bg-paper p-4">
+      <figure className="flex flex-col gap-3 rounded-xl border border-dashed border-hairline bg-card/50 p-4">
         <blockquote className="whitespace-pre-line wrap-anywhere leading-relaxed text-body">
           {report.reported_text}
         </blockquote>

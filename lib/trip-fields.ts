@@ -7,7 +7,16 @@
  * convex/trips.ts validate and answer with a status. The limits here mirror that so a form can say so up front.
  */
 
+import {
+  TRIP_DESTINATION_MAX,
+  TRIP_STAMP_MAX,
+  TRIP_VIBES,
+  TRIP_VIBES_MAX,
+} from "@/convex/lib/text";
 import { CURRENCIES, type CurrencyCode } from "@/lib/money";
+
+// One list and one set of limits, shared with the Convex functions.
+export { TRIP_DESTINATION_MAX, TRIP_STAMP_MAX, TRIP_VIBES, TRIP_VIBES_MAX };
 
 export const TRIP_NAME_MAX = 120;
 export const TRIP_DESCRIPTION_MAX = 2000;
@@ -33,6 +42,9 @@ export type TripDetails = {
   description: string | null;
   startDate: string | null;
   endDate: string | null;
+  destination: string | null;
+  vibes: string[];
+  stamp: string | null;
 };
 
 /**
@@ -45,6 +57,9 @@ export function readTripDetails(formData: FormData): TripDetails {
     description: readText(formData, "description") || null,
     startDate: readText(formData, "start_date") || null,
     endDate: readText(formData, "end_date") || null,
+    destination: readText(formData, "destination") || null,
+    vibes: formData.getAll("vibe").filter((vibe) => typeof vibe === "string"),
+    stamp: readText(formData, "stamp") || null,
   };
 }
 

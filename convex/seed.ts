@@ -50,6 +50,8 @@ async function trip(
     startDate: string;
     endDate: string;
     visibility: "private" | "public";
+    destination?: string;
+    vibes?: string[];
   },
   members: Id<"users">[],
 ): Promise<Id<"trips">> {
@@ -125,13 +127,22 @@ export const run = internalMutation({
         startDate: "2026-12-04",
         endDate: "2026-12-07",
         visibility: "private",
+        destination: "Lisbon, Portugal",
+        vibes: ["City", "Food", "Slow"],
       },
       [bob],
     );
     await trip(
       ctx,
       alice,
-      { name: "Joshua Tree climbing", startDate: "2027-03-12", endDate: "2027-03-15", visibility: "public" },
+      {
+        name: "Joshua Tree climbing",
+        startDate: "2027-03-12",
+        endDate: "2027-03-15",
+        visibility: "public",
+        destination: "Joshua Tree, California",
+        vibes: ["Desert", "Hike", "Stars"],
+      },
       [],
     );
     await ctx.db.insert("tripPosts", {
@@ -154,6 +165,8 @@ export const run = internalMutation({
         startDate: "2027-06-10",
         endDate: "2027-06-17",
         visibility: "private",
+        destination: "Amalfi, Italy",
+        vibes: ["Coast", "Food", "Family"],
       },
       [bob],
     );

@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
+import { countFollows } from "./lib/follows";
 import { consumeRateLimit } from "./lib/rateLimit";
 import {
   charLength,
@@ -190,6 +191,80 @@ export async function recordTosAcceptance(
   });
   return true;
 }
+
+/**
+ * Someone's profile page. `null` when signed out, when no one has the handle
+ * and when that person blocked the caller: all three look the same, so a
+ * block is never revealed. The caller's own block shows, so they can undo it.
+ */
+export const byHandle = query({
+  args: { handle: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      id: v.string(),
+      handle: v.string(),
+      display_name: v.string(),
+      bio: v.union(v.string(), v.null()),
+      created_at: v.string(),
+      followers: v.number(),
+      following: v.number(),
+      relation: v.object({
+        isSelf: v.boolean(),
+        isFollowing: v.boolean(),
+        followsYou: v.boolean(),
+        isBlocking: v.boolean(),
+      }),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const viewerId = await currentUserId(ctx);
+    if (viewerId === null) return null;
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_handle", (q) => q.eq("handle", args.handle.toLowerCase()))
+      .first();
+    if (profile === null) return null;
+    const { userId } = profile;
+
+    const blocks = (blockerId: Id<"users">, blockedId: Id<"users">) =>
+      ctx.db
+        .query("blocks")
+        .withIndex("by_blocker_blocked", (q) =>
+          q.eq("blockerId", blockerId).eq("blockedId", blockedId),
+        )
+        .unique();
+    const follows = (followerId: Id<"users">, followeeId: Id<"users">) =>
+      ctx.db
+        .query("follows")
+        .withIndex("by_follower_followee", (q) =>
+          q.eq("followerId", followerId).eq("followeeId", followeeId),
+        )
+        .unique();
+    if ((await blocks(userId, viewerId)) !== null) return null;
+
+    const [blocking, followed, followsBack, counts] = await Promise.all([
+      blocks(viewerId, userId),
+      follows(viewerId, userId),
+      follows(userId, viewerId),
+      countFollows(ctx, userId),
+    ]);
+    return {
+      id: userId as string,
+      handle: profile.handle,
+      display_name: profile.displayName,
+      bio: profile.bio ?? null,
+      created_at: iso(profile._creationTime),
+      ...counts,
+      relation: {
+        isSelf: userId === viewerId,
+        isFollowing: followed !== null,
+        followsYou: followsBack !== null,
+        isBlocking: blocking !== null,
+      },
+    };
+  },
+});
 
 /**
  * Update the caller's display name, bio or discoverability: the only
