@@ -38,7 +38,7 @@ export function FeedPost({ post }: { post: Post }) {
           <p
             className={
               cover
-                ? "font-display text-2xl leading-snug text-balance wrap-anywhere text-ink group-hover:text-ember"
+                ? "font-display text-2xl leading-snug text-balance wrap-anywhere text-ink group-hover:text-ember-deep"
                 : "line-clamp-6 leading-relaxed whitespace-pre-line wrap-anywhere text-body"
             }
           >
@@ -73,7 +73,7 @@ export function PostTrip({ post }: { post: Post }) {
     >
       <TripStamp trip={trip} className="shrink-0" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember">
+        <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember-deep">
           {trip.name}
         </span>
         <span className="block truncate text-xs text-secondary">
@@ -102,7 +102,7 @@ export function Byline({ post }: { post: Post }) {
       >
         <Avatar id={post.author_id} name={post.author_display_name} src={post.author_avatar_url} />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-ink group-hover:text-ember">
+          <span className="block truncate text-sm font-medium text-ink group-hover:text-ember-deep">
             {post.author_display_name}
             {post.is_own ? <span className="font-normal text-secondary"> · you</span> : null}
           </span>

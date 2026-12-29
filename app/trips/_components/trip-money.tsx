@@ -53,7 +53,7 @@ import { getTripFormerMembers, type TripMemberWithProfile } from "@/lib/trips";
 
 const EYEBROW = "font-mono text-xs uppercase tracking-[0.2em] text-secondary";
 const FOOT_LINK =
-  "flex min-h-11 items-center justify-center gap-1.5 border-t border-hairline pt-3 text-sm font-medium text-ink hover:text-ember";
+  "flex min-h-11 items-center justify-center gap-1.5 border-t border-hairline pt-3 text-sm font-medium text-ink hover:text-ember-deep";
 const LEADER =
   "min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-secondary/60";
 const QUIET_BUTTON =
@@ -295,7 +295,7 @@ function Hero({
       {standing.kind === "settled" ? (
         <p
           aria-hidden="true"
-          className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-xs font-bold tracking-[0.2em] text-ember uppercase"
+          className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-xs font-bold tracking-[0.2em] text-ember-deep uppercase"
         >
           Settled
         </p>

@@ -36,7 +36,7 @@ export async function MessagesFrame({
             </h1>
             <Link
               href="/messages/new"
-              className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember px-4 text-sm font-medium text-paper hover:bg-ember/90"
+              className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember-deep px-4 text-sm font-medium text-paper hover:bg-ember-deep/90"
             >
               <SendIcon className="h-4 w-4" /> New message
             </Link>

@@ -57,7 +57,7 @@ export function JoinCard({ tripId, standing }: { tripId: string; standing: JoinS
           <button
             type="submit"
             disabled={asking}
-            className="h-12 rounded-md bg-ember px-6 font-medium text-paper hover:bg-ember/90 disabled:opacity-60 sm:self-start"
+            className="h-12 rounded-md bg-ember-deep px-6 font-medium text-paper hover:bg-ember-deep/90 disabled:opacity-60 sm:self-start"
           >
             {asking ? "Asking…" : "Ask to join"}
           </button>

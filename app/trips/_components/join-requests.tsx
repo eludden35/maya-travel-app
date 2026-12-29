@@ -19,7 +19,7 @@ export function JoinRequests({ tripId, requests }: { tripId: string; requests: J
             <Link href={`/profile/${request.handle}`} className="group flex min-h-11 items-center gap-3">
               <Avatar id={request.profile_id} name={request.display_name} src={request.avatar_url} />
               <span className="min-w-0">
-                <span className="block truncate font-medium text-ink group-hover:text-ember">
+                <span className="block truncate font-medium text-ink group-hover:text-ember-deep">
                   {request.display_name}
                 </span>
                 <span className="block truncate text-xs text-secondary">@{request.handle}</span>
@@ -45,7 +45,7 @@ export function JoinRequests({ tripId, requests }: { tripId: string; requests: J
                 action={decideJoinRequestAction.bind(null, tripId, request.id, true)}
                 trigger="Accept"
                 triggerAriaLabel={`Accept ${request.display_name}`}
-                triggerClassName="h-11 rounded-md bg-ember px-5 text-sm font-medium text-paper hover:bg-ember/90"
+                triggerClassName="h-11 rounded-md bg-ember-deep px-5 text-sm font-medium text-paper hover:bg-ember-deep/90"
                 title={`Add ${request.display_name} to the trip?`}
                 body="They'll see everything on it: who's going, the itinerary, every post and the money."
                 confirmLabel="Add to trip"

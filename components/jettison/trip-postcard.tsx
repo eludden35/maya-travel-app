@@ -63,7 +63,7 @@ export function TripRow({ trip }: { trip: TripCard }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-start justify-between gap-2">
             <VisibilityBadge visibility={trip.visibility} />
-            <ForwardIcon className="h-5 w-5 shrink-0 text-secondary transition-colors group-hover:text-ember" />
+            <ForwardIcon className="h-5 w-5 shrink-0 text-secondary transition-colors group-hover:text-ember-deep" />
           </div>
           <h3 className="mt-1.5 line-clamp-2 font-display text-lg leading-tight wrap-anywhere text-ink sm:text-xl">
             {trip.name}
@@ -78,10 +78,10 @@ export function TripRow({ trip }: { trip: TripCard }) {
         </div>
       </div>
       {trip.postCount !== null && trip.expenseCount !== null ? (
-        <dl className="mt-3 grid grid-cols-2 gap-2">
+        <ul className="mt-3 grid grid-cols-2 gap-2">
           <Inside icon={<NoteIcon className="h-4 w-4" />} label="Posts" count={trip.postCount} one="post" many="posts" />
           <Inside icon={<CardIcon className="h-4 w-4" />} label="Money" count={trip.expenseCount} one="expense" many="expenses" />
-        </dl>
+        </ul>
       ) : null}
     </Link>
   );
@@ -141,14 +141,14 @@ function Inside({
   // Counts stop at 100 (convex/trips.ts).
   const shown = count >= 100 ? "100+" : String(count);
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-card/60 px-3 py-2">
+    <li className="flex items-center gap-2 rounded-lg bg-card/60 px-3 py-2">
       <span className="shrink-0 text-ember">{icon}</span>
       <div className="min-w-0">
-        <dt className="text-xs leading-none text-secondary">{label}</dt>
-        <dd className="mt-1 text-xs text-ink">
+        <p className="text-xs leading-none text-secondary">{label}</p>
+        <p className="mt-1 text-xs text-ink">
           {shown} {count === 1 ? one : many}
-        </dd>
+        </p>
       </div>
-    </div>
+    </li>
   );
 }

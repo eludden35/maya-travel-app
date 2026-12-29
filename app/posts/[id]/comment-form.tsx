@@ -49,7 +49,7 @@ function Box({ error, pending }: { error: string | null; pending: boolean }) {
       <button
         type="submit"
         disabled={pending || body.trim() === ""}
-        className="h-11 self-end rounded-md bg-ember px-5 text-sm font-medium text-paper hover:bg-ember/90 disabled:opacity-60"
+        className="h-11 self-end rounded-md bg-ember-deep px-5 text-sm font-medium text-paper hover:bg-ember-deep/90 disabled:opacity-60"
       >
         {pending ? "Sending…" : "Send"}
       </button>

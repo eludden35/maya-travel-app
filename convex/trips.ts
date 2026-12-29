@@ -514,12 +514,17 @@ export const remove = mutation({
     }
     if ((await consumeRateLimit(ctx, userId, "trip_write")) > 0) return "rate_limited";
 
-    await deleteTripContents(ctx, tripId, members);
-    await dropImage(ctx, found.trip.coverImageId);
-    await ctx.db.delete(tripId);
+    await deleteTrip(ctx, found.trip);
     return "ok";
   },
 });
+
+/** Delete a trip and everything in it. The caller has checked it may go. */
+export async function deleteTrip(ctx: MutationCtx, trip: Doc<"trips">) {
+  await deleteTripContents(ctx, trip._id, await tripMemberRows(ctx, trip._id));
+  await dropImage(ctx, trip.coverImageId);
+  await ctx.db.delete(trip._id);
+}
 
 async function deleteTripContents(
   ctx: MutationCtx,

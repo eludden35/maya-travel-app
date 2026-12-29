@@ -75,7 +75,7 @@ export function ReportButton({
               type="button"
               autoFocus
               onClick={close}
-              className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90"
+              className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90"
             >
               Done
             </button>

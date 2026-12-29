@@ -40,7 +40,7 @@ export function NavRail({ handle }: { handle: string }) {
         </ul>
       </nav>
       <div className="mt-auto flex flex-col gap-6 pt-6">
-        <CreateButton className="flex min-h-11 w-full items-center gap-3 rounded-md bg-ember px-3 text-sm font-medium text-paper transition-colors hover:bg-ember/90">
+        <CreateButton className="flex min-h-11 w-full items-center gap-3 rounded-md bg-ember-deep px-3 text-sm font-medium text-paper transition-colors hover:bg-ember-deep/90">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-paper/20">
             <PlusIcon className="h-4 w-4" />
           </span>

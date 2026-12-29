@@ -114,7 +114,9 @@ export default defineSchema({
   mutes: defineTable({
     muterId: v.id("users"),
     mutedId: v.id("users"),
-  }).index("by_muter_muted", ["muterId", "mutedId"]),
+  })
+    .index("by_muter_muted", ["muterId", "mutedId"])
+    .index("by_muted", ["mutedId"]),
 
   /** Fixed-window write counters. Rules live in convex/lib/rateLimit.ts. */
   rateLimitCounters: defineTable({
@@ -370,14 +372,16 @@ export default defineSchema({
     .index("by_decided_at", ["decidedAt"])
     .index("by_reporter_target", ["reporterId", "targetType", "targetId"])
     .index("by_target_status", ["targetType", "targetId", "status"])
-    .index("by_trip", ["tripId"]),
+    .index("by_trip", ["tripId"])
+    .index("by_author", ["targetAuthorId"]),
 
   /**
    * Photos (ADR 0004), stripped of EXIF before upload. `attached` once a
    * post, a trip or a profile uses it; the rest are swept after a day.
    */
   images: defineTable({
-    uploaderId: v.id("users"),
+    /** Unset on a cover whose uploader deleted their account. */
+    uploaderId: v.optional(v.id("users")),
     storageId: v.id("_storage"),
     use: imageUse,
     attached: v.boolean(),

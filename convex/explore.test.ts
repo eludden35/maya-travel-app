@@ -27,6 +27,8 @@ async function trip(
 }
 
 beforeEach(() => {
+  // Lookups run only when a test advances the clock, so none leak into the next.
+  vi.useFakeTimers();
   vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
 });
 afterEach(() => {
@@ -146,7 +148,6 @@ describe("asking to join", () => {
   });
 
   test("a decline is quiet, and lasts a week", async () => {
-    vi.useFakeTimers();
     const t = newTest();
     const { ann, sam, tripId } = await setup(t);
     await ask(t, sam, tripId);
@@ -183,7 +184,6 @@ describe("finding a destination on the map", () => {
   };
 
   test("looks each place up once, identifies itself, and keeps to the pace", async () => {
-    vi.useFakeTimers();
     const at: number[] = [];
     const lookups = vi.fn<typeof fetch>(async () => {
       at.push(Date.now());
@@ -214,7 +214,6 @@ describe("finding a destination on the map", () => {
   });
 
   test("a new destination moves the pin; a failed lookup leaves none and is tried again", async () => {
-    vi.useFakeTimers();
     const t = newTest();
     const ann = await newMember(t, "ann");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ lat: "1", lon: "2" }])));

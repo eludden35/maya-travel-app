@@ -70,7 +70,7 @@ export function ConversationList({
                 </span>
               </span>
               {unread > 0 && person.handle !== active ? (
-                <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-medium text-paper">
+                <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-ember-deep px-1.5 text-xs font-medium text-paper">
                   {unread}
                   <span className="sr-only"> unread</span>
                 </span>

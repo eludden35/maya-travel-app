@@ -28,7 +28,7 @@ export async function TripItinerary({ tripId, startsOn }: { tripId: string; star
         </h2>
         <MoneySheet
           title="Add a moment"
-          triggerClassName="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember px-4 text-sm font-medium text-paper hover:bg-ember/90"
+          triggerClassName="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember-deep px-4 text-sm font-medium text-paper hover:bg-ember-deep/90"
           trigger={
             <>
               <PlusIcon className="h-4 w-4" /> Add a moment

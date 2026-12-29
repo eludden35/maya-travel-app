@@ -27,7 +27,7 @@ export function navItems(handle: string): NavItem[] {
       href: `/profile/${handle}`,
       label: "Profile",
       icon: ProfileIcon,
-      isCurrent: (path) => path === `/profile/${handle}` || path === "/settings/profile",
+      isCurrent: (path) => path === `/profile/${handle}` || path.startsWith("/settings/"),
     },
   ];
 }

@@ -42,7 +42,7 @@ export async function Comments({ postId, open }: { postId: string; open: boolean
               />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <Link href={`/profile/${comment.author_handle}`} className="text-sm font-medium text-ink hover:text-ember">
+                  <Link href={`/profile/${comment.author_handle}`} className="text-sm font-medium text-ink hover:text-ember-deep">
                     {comment.author_display_name}
                   </Link>
                   <span className="text-xs text-secondary">

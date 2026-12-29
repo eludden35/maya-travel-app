@@ -96,7 +96,7 @@ export function ConfirmAction({
               type="submit"
               disabled={pending}
               className={`h-12 rounded-md text-paper font-medium hover:opacity-90 disabled:opacity-60 ${
-                tone === "calm" ? "bg-ember" : "bg-error"
+                tone === "calm" ? "bg-ember-deep" : "bg-error"
               }`}
             >
               {pending ? pendingLabel : confirmLabel}

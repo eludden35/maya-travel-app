@@ -201,7 +201,7 @@ export default async function TripPage({
                     >
                       {label}
                       {tabId === "members" && joinRequests.length > 0 ? (
-                        <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1 text-xs text-paper">
+                        <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-deep px-1 text-xs text-paper">
                           {joinRequests.length}
                           <span className="sr-only"> asking to join</span>
                         </span>
@@ -302,7 +302,7 @@ function Members({
             >
               <Avatar id={member.profile_id} name={member.display_name} src={member.avatar_url} />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium text-ink group-hover:text-ember">
+                <span className="truncate font-medium text-ink group-hover:text-ember-deep">
                   {member.display_name}
                 </span>
                 <span className="truncate text-xs text-secondary">

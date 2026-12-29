@@ -46,7 +46,7 @@ export function Footer() {
           </ul>
         </nav>
 
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
           Jettison · Template documents · Not lawyer-reviewed at MVP
         </p>
       </div>
