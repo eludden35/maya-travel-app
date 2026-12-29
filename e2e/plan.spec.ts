@@ -74,9 +74,30 @@ test("two people settle where to stay, and one does their own thing", async ({ b
     await expectAccessible(alice);
     await expectAccessible(bob);
 
-    // The stay is on the itinerary.
+    // Things to do: anyone adds an idea, people say what they're in for, a planner schedules it.
+    await bob.getByRole("button", { name: "Add an idea" }).click();
+    const ideaSheet = bob.getByRole("dialog");
+    await ideaSheet.getByLabel("Name").fill("Boat to Capri");
+    await ideaSheet.getByRole("button", { name: "Add idea" }).click();
+    await expect(ideaSheet).toBeHidden();
+    await bob.getByRole("group", { name: "Quick answer: Boat to Capri" }).getByRole("button", { name: "I'm in" }).click();
+    await expect(bob.getByRole("group", { name: "Quick answer: Boat to Capri" })).toHaveCount(0);
+    await expect(bob.getByRole("button", { name: /Put on itinerary/ })).toHaveCount(0);
+    await expect(alice.getByText("1 idea to weigh in on")).toBeVisible({ timeout: 10_000 });
+    await alice.getByRole("group", { name: "Quick answer: Boat to Capri" }).getByRole("button", { name: "Maybe" }).click();
+    await alice.getByRole("button", { name: "Put on itinerary: Boat to Capri" }).click();
+    const when = alice.getByRole("dialog");
+    await when.getByLabel("Day").fill("2027-06-12");
+    await when.getByRole("button", { name: "Put it on the itinerary" }).click();
+    await expect(when).toBeHidden();
+    await expect(bob.getByText(/On the itinerary · Jun 12/)).toBeVisible({ timeout: 10_000 });
+    await expectAccessible(alice);
+    await expectAccessible(bob);
+
+    // The stay and the idea are on the itinerary.
     await alice.goto(`${AMALFI}?tab=itinerary`);
     await expect(alice.getByText("Stay: Villa Lemoni").first()).toBeVisible();
+    await expect(alice.getByText("Boat to Capri").first()).toBeVisible();
   } finally {
     await aliceContext.close();
     await bobContext.close();

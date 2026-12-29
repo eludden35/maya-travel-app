@@ -81,7 +81,7 @@ export function DecisionForm({ kind, decision }: { kind: Decision["kind"]; decis
         Decide by
         <input {...field("decideBy")} type="date" className={FIELD} />
         <span className="text-xs font-normal text-secondary">
-          Optional. People who haven&apos;t answered get a reminder the day before.
+          Optional. People who haven&apos;t answered get a reminder two days before.
         </span>
       </label>
       <Problem>{error}</Problem>
@@ -149,7 +149,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       ? await act("updateOption", { optionId: option.id, ...fields, mode: option.mode, seats: option.seats, driverId: option.driver_id, date: option.date, time: option.time, place: option.place })
       : await act("addOption", { ...(decision ? { decisionId: decision.id } : { tripId }), previewId: preview.id, ...fields });
     setPending(false);
-    if (result.status === "ok") finish(option ? "Saved." : "Option added.");
+    if (result.status === "ok") finish(option ? "Saved." : kind === "activity" ? "Idea added." : "Option added.");
     else setError(planCopy(result.status));
   };
 
@@ -201,7 +201,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       </label>
       <label className={LABEL}>
         <span>
-          Total price for the group <span className="font-normal text-secondary">in {currency} (optional)</span>
+          {kind === "activity" ? "Rough cost for the group" : "Total price for the group"} <span className="font-normal text-secondary">in {currency} (optional)</span>
         </span>
         <span className="relative">
           <span aria-hidden="true" className="absolute top-1/2 left-3 -translate-y-1/2 text-secondary">
@@ -234,7 +234,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       </label>
       <Problem>{error}</Problem>
       <button type="submit" disabled={pending} className={SUBMIT}>
-        {pending ? "Saving…" : option ? "Save changes" : "Add option"}
+        {pending ? "Saving…" : option ? "Save changes" : kind === "activity" ? "Add idea" : "Add option"}
       </button>
     </form>
   );

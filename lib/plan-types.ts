@@ -21,6 +21,8 @@ export const PLAN_OPS = [
   "reopen",
   "setOut",
   "splitCost",
+  "planIdea",
+  "unplanIdea",
 ] as const;
 export type PlanOp = (typeof PLAN_OPS)[number];
 
@@ -48,6 +50,9 @@ const COPY: Record<string, string> = {
   no_price: "Add a price to the chosen option first.",
   already_split: "This cost is already on the Money tab.",
   not_going: "You're doing your own thing here, so someone going should split it.",
+  no_destination: "Add where the trip is going first, then ask again.",
+  not_set_up: "Suggested ideas aren't switched on for this app yet.",
+  nothing_found: "No new ideas came back this time. Try again in a bit.",
   unknown: "Something went wrong. Please try again.",
 };
 
@@ -125,6 +130,17 @@ export function nextStep(board: Board, today: string): NextStep {
       decisionId: mine.id,
     };
   }
+  const ideas = board.decisions.find((d) => d.kind === "activity");
+  const fresh = ideas ? ideas.options.filter((o) => !o.answers.love.includes(me) && !o.answers.fine.includes(me) && !o.answers.no.includes(me)).length : 0;
+  if (ideas && fresh > 0) {
+    return {
+      kind: "answer",
+      title: fresh === 1 ? "1 idea to weigh in on" : `${fresh} ideas to weigh in on`,
+      detail: "Swipe through the things to do. In, maybe or skip: nobody has to go to everything.",
+      cta: "See the ideas",
+      decisionId: ideas.id,
+    };
+  }
   if (board.viewer.can_lock) {
     const ready = byDue.find(
       (d) => d.suggested_option_id !== null && (answeredCount(d, board) === board.members.length || (d.decide_by !== null && daysUntil(d.decide_by, today) <= 0)),
@@ -167,7 +183,10 @@ export function nextStep(board: Board, today: string): NextStep {
       decisionId: waiting.id,
     };
   }
-  if (board.decisions.some((d) => d.status === "decided")) {
+  if (board.decisions.some((d) => d.status === "decided" || d.kind === "activity")) {
+    if (!board.decisions.some((d) => d.status === "decided")) {
+      return { kind: "wait", title: "You're caught up", detail: "Add an idea whenever one comes to you.", cta: null, decisionId: null };
+    }
     return { kind: "done", title: "Everything is decided", detail: "The plan is set. Anyone can still do their own thing.", cta: null, decisionId: null };
   }
   return board.viewer.can_lock
@@ -177,6 +196,12 @@ export function nextStep(board: Board, today: string): NextStep {
 
 /** How far along one part of the plan is. */
 export function areaProgress(board: Board, kind: Decision["kind"]): { done: number; total: number } {
+  if (kind === "activity") {
+    // Ideas aren't locked; the ring is how many of them this person has weighed in on.
+    const ideas = board.decisions.find((d) => d.kind === "activity")?.options ?? [];
+    const me = board.viewer.id;
+    return { done: ideas.filter((o) => o.answers.love.includes(me) || o.answers.fine.includes(me) || o.answers.no.includes(me)).length, total: ideas.length };
+  }
   const decisions = board.decisions.filter((d) => d.kind === kind);
   return { done: decisions.filter((d) => d.status === "decided").length, total: decisions.length };
 }

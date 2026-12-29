@@ -268,3 +268,40 @@ describe("decide-by reminders", () => {
     expect(await t.mutation(internal.plan.nudge, {})).toBe(0);
   });
 });
+
+describe("things to do", () => {
+  test("anyone has ideas; planners put them on the itinerary and take them off", async () => {
+    const { t, ann, ben, tripId } = await setUp();
+    const idea = (await as(t, ben).mutation(api.plan.addOption, { tripId, title: "Tea ceremony", place: "Gion" })).id!;
+    await as(t, ben).mutation(api.plan.answer, { optionId: idea, level: "love" });
+    const moments = async () => await t.run(async (ctx) => await ctx.db.query("tripMoments").collect());
+
+    expect(await as(t, ben).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02" })).toBe("forbidden");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "nope" })).toBe("invalid_dates");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02", time: "25:00" })).toBe("invalid_time");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02", time: "10:30" })).toBe("ok");
+    expect(await moments()).toMatchObject([{ title: "Tea ceremony", date: "2027-04-02", time: "10:30", place: "Gion" }]);
+    const ideas = (await board(t, ben, tripId)).decisions[0].options;
+    expect(ideas[0]).toMatchObject({ on_itinerary: true, date: "2027-04-02" });
+
+    // Planning it again moves it; it's never on twice.
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-03" })).toBe("ok");
+    expect(await moments()).toMatchObject([{ date: "2027-04-03" }]);
+    expect(await as(t, ben).mutation(api.plan.unplanIdea, { optionId: idea })).toBe("forbidden");
+    expect(await as(t, ann).mutation(api.plan.unplanIdea, { optionId: idea })).toBe("ok");
+    expect(await moments()).toEqual([]);
+    expect((await board(t, ben, tripId)).decisions[0].options[0].answers.love).toEqual([ben]);
+
+    // Removing an idea takes its itinerary item with it.
+    await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-03" });
+    expect(await as(t, ben).mutation(api.plan.removeOption, { optionId: idea })).toBe("ok");
+    expect(await moments()).toEqual([]);
+  });
+
+  test("a stay's options can't be planned like ideas", async () => {
+    const { t, ann, tripId } = await setUp();
+    const { id } = await stay(t, ann, tripId);
+    const villa = await option(t, ann, id!, "Villa");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: villa, date: "2027-04-02" })).toBe("forbidden");
+  });
+});

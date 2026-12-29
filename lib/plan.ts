@@ -21,6 +21,8 @@ const OPS = {
   reopen: api.plan.reopen,
   setOut: api.plan.setOut,
   splitCost: api.plan.splitCost,
+  planIdea: api.plan.planIdea,
+  unplanIdea: api.plan.unplanIdea,
 } as const satisfies Record<PlanOp, unknown>;
 
 /** The trip's plan, or `null` unless the viewer is a member. */
@@ -41,6 +43,17 @@ export async function runPlan(op: PlanOp, args: unknown): Promise<{ status: stri
 
 export async function setPlanner(tripId: string, userId: string, on: boolean): Promise<string> {
   return (await runMutation(api.plan.setPlanner, { tripId, userId, on }, "setPlanner")) ?? "unknown";
+}
+
+/** Ask for starter ideas, written by Claude. Never throws: a miss is a status. */
+export async function suggestIdeas(tripId: string): Promise<{ status: string; added: number }> {
+  try {
+    const token = (await convexAuthNextjsAccessToken()) ?? undefined;
+    return await fetchAction(api.planIdeas.suggest, { tripId }, { url: convexUrl, token });
+  } catch (error) {
+    console.error("suggestIdeas failed", error instanceof Error ? error.message : String(error));
+    return { status: "unknown", added: 0 };
+  }
 }
 
 export type LinkPreview = { status: string; preview_id: string | null; title: string | null; image_url: string | null };

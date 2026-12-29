@@ -19,6 +19,10 @@ type Plan = {
   currency: CurrencyCode;
   /** One write. A refusal is shown as a notice; the result says which. */
   act: (op: PlanOp, args: Record<string, unknown>) => Promise<PlanResult>;
+  /** Run something else that changes the plan, and show what it returns. */
+  run: <T extends PlanResult>(work: () => Promise<T>) => Promise<T>;
+  /** A short message at the bottom of the screen. */
+  say: (message: string) => void;
   /** The viewer's answer on an option, shown at once. */
   answer: (optionId: string, level: Level | null) => void;
   /** A decision locked while this screen was open, for the celebration. */
@@ -96,14 +100,14 @@ export function PlanProvider({ tripId, initial, today, children }: { tripId: str
     if (next && writes.current === 0 && asked > lastWrite.current) show(next);
   }, POLL_MS);
 
-  const act = useCallback<Plan["act"]>(
-    async (op, args) => {
+  const run = useCallback(
+    async <T extends PlanResult>(work: () => Promise<T>): Promise<T> => {
       writes.current++;
-      let result: PlanResult;
+      let result: T;
       try {
-        result = await planAction(tripId, op, args);
+        result = await work();
       } catch {
-        result = { status: "unknown", id: null, board: null };
+        result = { status: "unknown", id: null, board: null } as T;
       } finally {
         writes.current--;
         lastWrite.current = Date.now();
@@ -113,8 +117,9 @@ export function PlanProvider({ tripId, initial, today, children }: { tripId: str
       if (!result.board) refresh();
       return result;
     },
-    [tripId, show, refresh],
+    [show, refresh],
   );
+  const act = useCallback<Plan["act"]>((op, args) => run(() => planAction(tripId, op, args)), [run, tripId]);
 
   const answer = useCallback<Plan["answer"]>(
     (optionId, level) => {
@@ -138,13 +143,15 @@ export function PlanProvider({ tripId, initial, today, children }: { tripId: str
       today,
       currency: isCurrencyCode(board.currency) ? board.currency : "USD",
       act,
+      run,
+      say: setNotice,
       answer,
       justLocked,
       dismissLocked: () => setJustLocked(null),
       openId,
       setOpenId,
     }),
-    [tripId, board, today, act, answer, justLocked, openId],
+    [tripId, board, today, act, run, answer, justLocked, openId],
   );
 
   return (
