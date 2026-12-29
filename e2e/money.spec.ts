@@ -53,6 +53,8 @@ async function joinFromLink(
   await signInWithCode(page, `${id}@example.org`);
   await onboard(page, id, name);
   await expect(page).toHaveURL(tripUrl);
+  // A trip opens on its plan; this story is about money.
+  await page.goto(`${tripUrl}?tab=money`);
   return page;
 }
 
@@ -420,7 +422,7 @@ test("a long ledger still updates after every change", async ({ page: bob }) => 
 
   await signIn(bob, "bob@example.com");
   await expect(bob.getByRole("heading", { name: /^Hello, / })).toBeVisible();
-  await bob.goto(AMALFI);
+  await bob.goto(`${AMALFI}?tab=money`);
 
   await expect(bob.getByText("36 expenses", { exact: false })).toBeVisible();
   await expect(bob.locator("#expenses article")).toHaveCount(36);
@@ -452,7 +454,7 @@ test("someone outside a public trip gets no money from it", async ({ browser, pa
 
   await signIn(alice, "alice@example.com");
   await expect(alice.getByRole("heading", { name: /^Hello, / })).toBeVisible();
-  await alice.goto(JOSHUA_TREE);
+  await alice.goto(`${JOSHUA_TREE}?tab=money`);
   await addCost(alice, { description, amount: "77.77" });
 
   const context = await browser.newContext({ ...devices["Pixel 7"] });

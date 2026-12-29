@@ -13,6 +13,7 @@ const SCREENS = [
   "/explore",
   "/trips",
   "/trips/new",
+  `${AMALFI}?tab=plan`,
   `${AMALFI}?tab=itinerary`,
   `${AMALFI}?tab=posts`,
   `${AMALFI}?tab=money`,

@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
 import { claimImage, dropImage, imageUrl } from "./lib/media";
+import { deleteTripPlan } from "./lib/plan";
 import { deletePost } from "./lib/posts";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { fileReport } from "./lib/reports";
@@ -236,7 +237,7 @@ export const members = query({
       handle: v.string(),
       display_name: v.string(),
       avatar_url: v.union(v.string(), v.null()),
-      role: v.union(v.literal("organizer"), v.literal("member")),
+      role: v.union(v.literal("organizer"), v.literal("planner"), v.literal("member")),
       joined_at: v.string(),
     }),
   ),
@@ -547,6 +548,7 @@ async function deleteTripContents(
     await deletePost(ctx, post);
   }
   for (const row of rows) await ctx.db.delete(row._id);
+  await deleteTripPlan(ctx, tripId);
   // Reports outlive the trip (`trip_id` set null), keeping what was reported.
   for (const report of await ctx.db
     .query("reports")

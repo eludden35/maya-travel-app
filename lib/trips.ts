@@ -25,7 +25,7 @@ import { isIsoDate, type TripDetails } from "@/lib/trip-fields";
  */
 
 export type TripVisibility = "private" | "unlisted" | "public";
-export type TripMemberRole = "organizer" | "member";
+export type TripMemberRole = "organizer" | "planner" | "member";
 
 export type Trip = {
   id: string;

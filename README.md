@@ -43,6 +43,8 @@ pnpm dev
 
 To send real emails instead, verify a domain in Resend and set `RESEND_API_KEY`, `SENDER_EMAIL` (and `RESEND_TEST_MODE=false`) on the deployment with `npx convex env set`.
 
+Starter ideas on the Plan tab are written by Claude. They're off until you set `ANTHROPIC_API_KEY` on the deployment (`npx convex env set ANTHROPIC_API_KEY ...`); without it the "Suggest ideas" button isn't shown.
+
 ## Scripts
 
 | Script | What it does |

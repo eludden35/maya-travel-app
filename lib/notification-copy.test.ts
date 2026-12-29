@@ -20,9 +20,10 @@ describe("alerts read as a sentence", () => {
 
   it("leads to the post, the right tab of the trip, or the person", () => {
     const trip = { id: "t", name: "Kyoto" };
-    expect(notificationHref({ category: "social", post: { id: "p", body: "" }, trip: null, actor })).toBe("/posts/p");
-    expect(notificationHref({ category: "trips", post: null, trip, actor })).toBe("/trips/t?tab=members");
-    expect(notificationHref({ category: "money", post: null, trip, actor })).toBe("/trips/t?tab=money");
-    expect(notificationHref({ category: "social", post: null, trip: null, actor })).toBe("/profile/alice");
+    expect(notificationHref({ kind: "comment", category: "social", post: { id: "p", body: "" }, trip: null, actor })).toBe("/posts/p");
+    expect(notificationHref({ kind: "trip_join", category: "trips", post: null, trip, actor })).toBe("/trips/t?tab=members");
+    expect(notificationHref({ kind: "plan_locked", category: "trips", post: null, trip, actor })).toBe("/trips/t?tab=plan");
+    expect(notificationHref({ kind: "expense_added", category: "money", post: null, trip, actor })).toBe("/trips/t?tab=money");
+    expect(notificationHref({ kind: "follow", category: "social", post: null, trip: null, actor })).toBe("/profile/alice");
   });
 });

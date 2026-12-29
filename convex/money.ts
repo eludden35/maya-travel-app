@@ -171,6 +171,38 @@ async function writeShares(
   }
 }
 
+/**
+ * An equal split written by another part of the app (a locked plan's cost).
+ * The caller has checked that everyone is a member.
+ */
+export async function recordEqualExpense(
+  ctx: MutationCtx,
+  e: {
+    tripId: Id<"trips">;
+    payerId: Id<"users">;
+    description: string;
+    amount: number;
+    memberIds: Id<"users">[];
+    createdBy: Id<"users">;
+  },
+): Promise<Id<"expenses">> {
+  const expenseId = await ctx.db.insert("expenses", {
+    tripId: e.tripId,
+    payerId: e.payerId,
+    description: e.description,
+    amount: e.amount,
+    split: "equal",
+    createdBy: e.createdBy,
+    updatedAt: Date.now(),
+  });
+  const input = { payerId: e.payerId, description: e.description, amount: e.amount, split: "equal" as const, memberIds: e.memberIds };
+  await writeShares(ctx, expenseId, e.tripId, e.payerId, input, e.memberIds);
+  for (const personId of new Set([e.payerId, ...e.memberIds])) {
+    await notify(ctx, { userId: personId, kind: "expense_added", actorId: e.createdBy, tripId: e.tripId });
+  }
+  return expenseId;
+}
+
 /** Normalized payer and members, or `null` if any id isn't a user id. */
 function normalizePeople(ctx: MutationCtx, args: ExpenseInputArgs) {
   const payerId = normalizeId(ctx, "users", args.payerId);

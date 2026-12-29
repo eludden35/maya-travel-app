@@ -17,6 +17,9 @@ const GLYPH = {
   expense_added: CardIcon,
   payment_recorded: CardIcon,
   payment_reminder: CardIcon,
+  plan_opened: JoinIcon,
+  plan_locked: JoinIcon,
+  plan_nudge: JoinIcon,
 } as const;
 
 export function NotificationRow({ notification: n }: { notification: Notification }) {
