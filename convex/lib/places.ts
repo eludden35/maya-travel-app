@@ -35,7 +35,7 @@ export type Place = {
  * What an answer is kept under. Change the number when the same words should
  * find different places, so old answers aren't reused.
  */
-export const searchKey = (query: string) => `3:${query}`;
+export const searchKey = (query: string) => `4:${query}`;
 
 const SHOWN = 6;
 /** Below this the provider is guessing: it offers Berlin for "bali". */
@@ -81,14 +81,13 @@ function kindOf(row: Record<string, unknown>): PlaceKind | null {
   if (type === null) return null;
   if (Object.hasOwn(KINDS, type)) return KINDS[type]!;
   if (type !== "amenity" && type !== "unknown") return null;
+  // "10 Downing Street" is an address, however famous or visited it is.
+  const [name, street, number] = [row.name, row.street, row.housenumber].map((value) => plain(text(value) ?? ""));
+  const onStreet = street !== "" && name!.includes(street!);
+  if (onStreet && number !== "" && name!.includes(number!)) return null;
   const category = text(Array.isArray(row.category) ? row.category[0] : row.category);
   if (category !== null) return under(category, SIGHTS) && !under(category, TOO_EXACT) ? "landmark" : null;
-  if (type === "amenity") {
-    // However famous, "10 Downing Street" is an address.
-    const street = text(row.street);
-    const address = street !== null && plain(text(row.name) ?? "").includes(plain(street));
-    return fameOf(row) >= FAMOUS && !address ? "landmark" : null;
-  }
+  if (type === "amenity") return fameOf(row) >= FAMOUS && !onStreet ? "landmark" : null;
   // Anything on a street isn't an island or the like.
   return type === "unknown" && !row.street && !row.housenumber && !row.postcode ? "landmark" : null;
 }
@@ -138,6 +137,9 @@ function labelOf(name: string, within: (string | null)[]): string {
 
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Geoapify always has "Greater London", but a plain "London" in England only sometimes. */
+const GREATER = /^(greater|city of) /;
+
 /**
  * The rows worth reading: the best known first, with a boost for the exact
  * name. One place can come twice with very different scores ("London" 0.20,
@@ -163,7 +165,7 @@ function ranked(replies: unknown[], query: string): Record<string, unknown>[] {
       const same = rows.filter(
         (other) => name !== "" && other.name.includes(name) && near(other.row.lat, row.lat) && near(other.row.lon, row.lon),
       );
-      return { row, score: Math.max(fame, ...same.map((other) => other.fame)) + (name === typed ? EXACT : 0) };
+      return { row, score: Math.max(fame, ...same.map((other) => other.fame)) + (name.replace(GREATER, "") === typed ? EXACT : 0) };
     })
     .sort((a, b) => b.score - a.score)
     .map(({ row }) => row);
