@@ -51,6 +51,8 @@ async function trip(
     endDate: string;
     visibility: "private" | "public";
     destination?: string;
+    lat?: number;
+    lng?: number;
     vibes?: string[];
   },
   members: Id<"users">[],
@@ -128,6 +130,8 @@ export const run = internalMutation({
         endDate: "2026-12-07",
         visibility: "private",
         destination: "Lisbon, Portugal",
+        lat: 38.7078,
+        lng: -9.1366,
         vibes: ["City", "Food", "Slow"],
       },
       [bob],
@@ -141,6 +145,8 @@ export const run = internalMutation({
         endDate: "2027-03-15",
         visibility: "public",
         destination: "Joshua Tree, California",
+        lat: 34.1347,
+        lng: -116.3131,
         vibes: ["Desert", "Hike", "Stars"],
       },
       [],
@@ -166,6 +172,8 @@ export const run = internalMutation({
         endDate: "2027-06-17",
         visibility: "private",
         destination: "Amalfi, Italy",
+        lat: 40.634,
+        lng: 14.6027,
         vibes: ["Coast", "Food", "Family"],
       },
       [bob],

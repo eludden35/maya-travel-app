@@ -32,4 +32,11 @@ export default defineSchema({
     windowStart: v.number(),
     count: v.number(),
   }).index("by_email_window", ["email", "windowStart"]),
+
+  /** One row a day (UTC): codes sent in all, and to addresses new to us. */
+  dailySends: defineTable({
+    dayStart: v.number(),
+    total: v.number(),
+    toNew: v.number(),
+  }).index("by_day", ["dayStart"]),
 });

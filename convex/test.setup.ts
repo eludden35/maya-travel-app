@@ -4,6 +4,9 @@ import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import emailCodeSchema from "./emailCode/schema";
 import schema from "./schema";
+// Convex Auth's own component, compiled: its test helper ships as TypeScript
+// that this project's compiler settings don't take.
+import authSchema from "../node_modules/@convex-dev/auth/dist/component/schema.js";
 
 /**
  * convex-test harness. Signed-in callers are `t.withIdentity({ subject })`
@@ -24,6 +27,8 @@ const emailCodeModules = Object.fromEntries(
     .map(([path, load]) => [path.replace("./emailCode/", "./"), load]),
 );
 
+const authModules = import.meta.glob("../node_modules/@convex-dev/auth/dist/component/**/*.js");
+
 declare global {
   interface ImportMeta {
     /** Vite's module glob (vitest transforms the call). */
@@ -35,6 +40,7 @@ declare global {
 export function newTest() {
   const t = convexTest(schema, modules);
   t.registerComponent("emailCode", emailCodeSchema, emailCodeModules);
+  t.registerComponent("auth", authSchema, authModules);
   return t;
 }
 

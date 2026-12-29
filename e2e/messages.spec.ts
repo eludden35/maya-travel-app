@@ -17,7 +17,7 @@ test("two people message each other live", async ({ browser, page: bob }) => {
   await bob.getByRole("link", { name: "Message", exact: true }).click();
   await expect(bob).toHaveURL(/\/messages\/alice$/);
   await bob.getByLabel("About").selectOption({ label: "Amalfi coast reunion" });
-  await bob.getByLabel("Message Alice Moreno").fill(`Which ferry? ${suffix}`);
+  await bob.getByLabel("Message Alice Moreno").fill(`Which ferry? ${suffix} ${"The long version of it. ".repeat(6)}`);
   await bob.getByRole("button", { name: "Send" }).click();
   await expect(bob.getByRole("listitem").filter({ hasText: `Which ferry? ${suffix}` })).toContainText(
     "About Amalfi coast reunion",
@@ -28,6 +28,8 @@ test("two people message each other live", async ({ browser, page: bob }) => {
   await alice.goto("/");
   await alice.getByRole("link", { name: /^Messages, \d+ unread$/ }).click();
   await expect(alice).toHaveURL(/\/messages$/);
+  // The long line is cut short, not pushing the page sideways.
+  expect(await alice.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await alice.getByRole("region", { name: "Messages" }).getByRole("link", { name: /Bob Okafor/ }).click();
   await expect(alice.getByText(`Which ferry? ${suffix}`).last()).toBeVisible();
   await expect(alice.getByRole("link", { name: "Messages", exact: true })).toBeVisible();

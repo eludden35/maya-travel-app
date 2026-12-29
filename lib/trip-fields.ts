@@ -52,7 +52,7 @@ export type TripDetails = {
 export const TRIP_VISIBILITIES = [
   { value: "private", label: "Private", hint: "Only the people on the trip." },
   { value: "unlisted", label: "Unlisted", hint: "Also anyone on Jettison with the link." },
-  { value: "public", label: "Public", hint: "Anyone on Jettison can find it." },
+  { value: "public", label: "Public", hint: "Anyone on Jettison can find it and ask to join." },
 ] as const satisfies readonly { value: TripDetails["visibility"]; label: string; hint: string }[];
 
 /**

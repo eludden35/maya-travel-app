@@ -11,6 +11,8 @@ import {
 import { ReportButton } from "@/app/_components/report-button";
 import { ConfirmAction } from "@/app/_components/confirm-action";
 import { InvitePanel, type PanelInvite } from "@/app/trips/_components/invite-panel";
+import { JoinCard } from "@/app/trips/_components/join-card";
+import { JoinRequests } from "@/app/trips/_components/join-requests";
 import { TripMoney, TripMoneySkeleton } from "@/app/trips/_components/trip-money";
 import { TripItinerary } from "@/app/trips/_components/trip-itinerary";
 import { PublicPosts, TabSkeleton, TripPosts } from "@/app/trips/_components/trip-posts";
@@ -22,6 +24,7 @@ import { TripCover, TripStamp } from "@/components/jettison/trip-cover";
 import { Destination } from "@/components/jettison/trip-postcard";
 import { cx } from "@/lib/cx";
 import { isCurrencyCode } from "@/lib/money";
+import { getJoinStanding, listJoinRequests } from "@/lib/join-requests";
 import { requireProfileFor } from "@/lib/profiles";
 import { formatTripDates, formatTripLength } from "@/lib/trip-dates";
 import {
@@ -105,9 +108,14 @@ export default async function TripPage({
   const isOrganizer = trip.organizer_id === profile.id;
   // Only the organizer can read a trip's links (tripplanner-2o5.1), and only
   // links from an allow-listed organizer let new accounts in (tripplanner-x6a).
-  const [invite, admitsNewAccounts] = isOrganizer
-    ? await Promise.all([getNewestTripInvite(trip.id), canInviteNewAccounts()])
-    : [null, true];
+  const [invite, admitsNewAccounts, joinRequests] = isOrganizer
+    ? await Promise.all([
+        getNewestTripInvite(trip.id),
+        canInviteNewAccounts(),
+        listJoinRequests(trip.id),
+      ])
+    : [null, true, []];
+  const joinStanding = isMember ? "closed" : await getJoinStanding(trip.id);
   const length = formatTripLength(trip.start_date, trip.end_date);
   const { before, tab: tabParam } = await searchParams;
   // "Show older posts" pages by the oldest post shown so far.
@@ -118,10 +126,10 @@ export default async function TripPage({
     <AppShell profile={profile}>
       <div className="mx-auto flex max-w-3xl flex-col gap-4 xl:max-w-4xl">
         <Link
-          href="/trips"
+          href={isMember ? "/trips" : "/explore"}
           className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start px-2 text-sm text-secondary hover:text-ink"
         >
-          <BackIcon className="h-4 w-4" /> Your trips
+          <BackIcon className="h-4 w-4" /> {isMember ? "Your trips" : "Explore"}
         </Link>
 
         <header className="overflow-hidden rounded-xl border border-hairline bg-paper">
@@ -192,6 +200,12 @@ export default async function TripPage({
                       )}
                     >
                       {label}
+                      {tabId === "members" && joinRequests.length > 0 ? (
+                        <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-deep px-1 text-xs text-paper">
+                          {joinRequests.length}
+                          <span className="sr-only"> asking to join</span>
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}
@@ -224,6 +238,7 @@ export default async function TripPage({
 
             {tab === "members" ? (
               <div className="flex flex-col gap-8">
+                <JoinRequests tripId={trip.id} requests={joinRequests} />
                 {isOrganizer ? (
                   <InvitePanel
                     tripId={trip.id}
@@ -239,6 +254,7 @@ export default async function TripPage({
           </>
         ) : (
           <>
+          <JoinCard tripId={trip.id} standing={joinStanding} />
           <StateCard
             icon={<LockIcon className="h-8 w-8 text-secondary" />}
             title="The rest is for the people going."
@@ -286,7 +302,7 @@ function Members({
             >
               <Avatar id={member.profile_id} name={member.display_name} src={member.avatar_url} />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium text-ink group-hover:text-ember">
+                <span className="truncate font-medium text-ink group-hover:text-ember-deep">
                   {member.display_name}
                 </span>
                 <span className="truncate text-xs text-secondary">

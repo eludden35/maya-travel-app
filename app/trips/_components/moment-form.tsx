@@ -95,7 +95,7 @@ export function MomentForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-ember font-medium text-paper hover:bg-ember/90 disabled:opacity-60"
+        className="h-12 rounded-md bg-ember-deep font-medium text-paper hover:bg-ember-deep/90 disabled:opacity-60"
       >
         {pending ? "Saving…" : moment ? "Save changes" : "Add to itinerary"}
       </button>

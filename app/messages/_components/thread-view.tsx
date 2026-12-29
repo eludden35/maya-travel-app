@@ -65,7 +65,7 @@ export function ThreadView({ initial, live }: { initial: Thread; live: boolean }
         <Link href={`/profile/${person.handle}`} className="group flex min-h-11 min-w-0 items-center gap-3">
           <Avatar id={person.id} name={person.display_name} src={person.avatar_url} />
           <span className="min-w-0">
-            <h2 id="with" className="truncate font-display text-lg leading-tight text-ink group-hover:text-ember">
+            <h2 id="with" className="truncate font-display text-lg leading-tight text-ink group-hover:text-ember-deep">
               {person.display_name}
             </h2>
             <span className="block truncate text-xs text-secondary">@{person.handle}</span>
@@ -180,6 +180,7 @@ function Bubble({
             what="message"
             authorName={person.display_name}
             reported={message.reported_by_me}
+            small
           />
         )}
       </div>
@@ -261,7 +262,7 @@ function Composer({ thread, onSent }: { thread: Thread; onSent: () => void }) {
           type="submit"
           aria-label="Send"
           disabled={pending || body.trim() === ""}
-          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ember text-paper hover:bg-ember/90 disabled:opacity-60"
+          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ember-deep text-paper hover:bg-ember-deep/90 disabled:opacity-60"
         >
           <SendIcon />
         </button>

@@ -46,10 +46,10 @@ async function toRow(
   hidden: Set<Id<"users">>,
 ) {
   const actorIds = n.category === "social" ? n.actorIds.filter((id) => !hidden.has(id)) : n.actorIds;
-  const actorId = actorIds[0];
-  if (actorId === undefined && n.kind !== "taken_down") return null;
-  const actor = actorId ? await profileOf(ctx, actorId) : null;
-  if (actorId && actor === null) return null;
+  // The latest one who's still here: people delete their accounts.
+  let actor: Doc<"profiles"> | null = null;
+  for (const id of actorIds) if ((actor = await profileOf(ctx, id)) !== null) break;
+  if (actor === null && n.kind !== "taken_down") return null;
 
   let post = null;
   if (n.postId) {
