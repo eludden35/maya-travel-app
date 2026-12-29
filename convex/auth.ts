@@ -82,7 +82,9 @@ const tokenBundle = v.object({
 });
 
 const resend = new Resend(components.resend, {
-  apiKey: env.RESEND_API_KEY,
+  // Trim: a pasted key often carries a trailing space or newline, which
+  // Resend rejects as "API key is invalid".
+  apiKey: env.RESEND_API_KEY?.trim(),
   testMode: env.RESEND_TEST_MODE !== "false",
 });
 
