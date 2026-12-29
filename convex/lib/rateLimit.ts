@@ -14,6 +14,7 @@ export const RATE_LIMIT_RULES = {
   post: { max: 10, windowSeconds: 3600 },
   post_daily: { max: 30, windowSeconds: 86400 },
   report: { max: 10, windowSeconds: 3600 },
+  reaction: { max: 300, windowSeconds: 3600 },
   comment: { max: 60, windowSeconds: 3600 },
   dm: { max: 100, windowSeconds: 3600 },
   join_request: { max: 20, windowSeconds: 86400 },

@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     ".claude/**",
     // Convex codegen output (`npx convex dev`).
     "convex/**/_generated/**",
+    // MapLibre's worker, copied by scripts/copy-map-worker.mjs.
+    "public/map/**",
   ]),
 ]);
 

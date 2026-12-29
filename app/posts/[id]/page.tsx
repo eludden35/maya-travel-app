@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PostActions } from "@/app/_components/post-actions";
+import { Comments } from "@/app/posts/[id]/comments";
 import { AppShell } from "@/components/jettison/app-shell";
 import { Byline, MomentTag, PostNotice, PostTrip } from "@/components/jettison/feed-post";
 import { BackIcon } from "@/components/jettison/icons";
+import { ReactionBar } from "@/components/jettison/reaction-bar";
 import { getPost } from "@/lib/posts";
 import { requireProfileFor } from "@/lib/profiles";
 import { isRecordId } from "@/lib/record-id";
@@ -70,8 +72,10 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {post.body}
             </h1>
             {post.moment ? <MomentTag title={post.moment} /> : null}
+            <ReactionBar postId={post.id} counts={post.reactions} mine={post.my_reactions} />
           </div>
         </article>
+        <Comments postId={post.id} open={!post.taken_down && !post.under_review} />
       </div>
     </AppShell>
   );

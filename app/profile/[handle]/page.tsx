@@ -83,7 +83,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
             following={person.following}
             className="mt-5 sm:max-w-sm"
           />
-          <div className="mt-5 flex flex-wrap items-center gap-4">
+          <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2">
             {isSelf ? (
               <Link
                 href="/settings/profile"
@@ -100,11 +100,20 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
                     initiallyFollowing={isFollowing}
                   />
                 )}
+                {isBlocking ? null : (
+                  <Link
+                    href={`/messages/${person.handle}`}
+                    className="inline-flex h-11 items-center rounded-md border border-hairline bg-paper px-5 text-sm font-medium text-ink hover:bg-card"
+                  >
+                    Message
+                  </Link>
+                )}
                 <MuteButton profileId={person.id} name={person.display_name} initiallyMuted={isMuting} />
                 <BlockLink
                   profileId={person.id}
                   profileHandle={person.handle}
                   initiallyBlocked={isBlocking}
+                  button
                 />
                 <ReportButton
                   target="profile"

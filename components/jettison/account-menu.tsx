@@ -74,6 +74,12 @@ export function AccountMenu({
         <Link href="/settings/profile" className={ITEM}>
           Edit your profile
         </Link>
+        <Link href="/saved" className={ITEM}>
+          Saved
+        </Link>
+        <Link href="/settings/account" className={ITEM}>
+          Account
+        </Link>
         {isModerator ? (
           <Link href="/admin/reports" className={ITEM}>
             Moderation

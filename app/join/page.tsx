@@ -108,7 +108,7 @@ export default async function JoinPage() {
           ) : (
             <Link
               href="/auth/sign-in?next=%2Fjoin"
-              className="h-12 rounded-md bg-ember text-ink font-medium flex items-center justify-center hover:opacity-90"
+              className="h-12 rounded-md bg-ember-deep text-paper font-medium flex items-center justify-center hover:opacity-90"
             >
               Join trip
             </Link>

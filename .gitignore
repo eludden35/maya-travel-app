@@ -55,3 +55,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Copied from maplibre-gl before every dev run and build
+/public/map/

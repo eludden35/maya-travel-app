@@ -82,7 +82,7 @@ export function FollowButton({
   // unfollowed = ember confidence; followed = quiet card chip with hairline.
   const stateClasses = following
     ? "bg-card border border-hairline text-ink hover:bg-paper group"
-    : "bg-ember text-paper hover:bg-ember/90";
+    : "bg-ember-deep text-paper hover:bg-ember-deep/90";
 
   return (
     <span className="flex flex-col items-end gap-1">

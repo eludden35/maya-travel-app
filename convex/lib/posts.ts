@@ -71,6 +71,9 @@ export const postRow = v.object({
       member_count: v.number(),
     }),
   ),
+  reactions: v.object({ join: v.number(), save: v.number(), wow: v.number() }),
+  my_reactions: v.array(v.string()),
+  comment_count: v.number(),
   created_at: v.string(),
   is_own: v.boolean(),
   taken_down: v.boolean(),
@@ -82,13 +85,17 @@ export const postRow = v.object({
 export async function toPostRow(ctx: Ctx, post: Doc<"tripPosts">, viewerId: Id<"users">) {
   const author = await profileOf(ctx, post.authorId);
   if (author === null) return null;
-  const [trip, member, moment, avatar, reported, photos] = await Promise.all([
+  const [trip, member, moment, avatar, reported, photos, mine] = await Promise.all([
     ctx.db.get(post.tripId),
     isTripMember(ctx, post.tripId, viewerId),
     post.momentId ? ctx.db.get(post.momentId) : null,
     imageUrl(ctx, author.avatarImageId),
     hasReported(ctx, viewerId, "trip_post", post._id),
     photoRows(ctx, post),
+    ctx.db
+      .query("reactions")
+      .withIndex("by_post_user", (q) => q.eq("postId", post._id).eq("userId", viewerId))
+      .take(3),
   ]);
   // A private or unlisted trip's name and address stay with its members.
   const showTrip = trip !== null && (member || trip.visibility === "public");
@@ -113,6 +120,9 @@ export async function toPostRow(ctx: Ctx, post: Doc<"tripPosts">, viewerId: Id<"
           member_count: (await tripMemberRows(ctx, trip._id)).length,
         }
       : null,
+    reactions: post.reactions ?? { join: 0, save: 0, wow: 0 },
+    my_reactions: mine.map((reaction) => reaction.kind as string),
+    comment_count: post.commentCount ?? 0,
     created_at: iso(post._creationTime),
     is_own: post.authorId === viewerId,
     taken_down: post.takenDownAt !== undefined,
@@ -143,5 +153,14 @@ export async function photoRows(ctx: Ctx, post: Doc<"tripPosts">) {
 /** Delete a post with everything hanging off it. Reports keep their copy. */
 export async function deletePost(ctx: MutationCtx, post: Doc<"tripPosts">) {
   for (const { imageId } of post.photos ?? []) await dropImage(ctx, imageId);
+  const comments = await ctx.db
+    .query("comments")
+    .withIndex("by_post", (q) => q.eq("postId", post._id))
+    .take(2000);
+  const reactions = await ctx.db
+    .query("reactions")
+    .withIndex("by_post_user", (q) => q.eq("postId", post._id))
+    .take(2000);
+  for (const row of [...comments, ...reactions]) await ctx.db.delete(row._id);
   await ctx.db.delete(post._id);
 }

@@ -1,6 +1,8 @@
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 
+import { notify } from "./notify";
+
 type Ctx = QueryCtx | MutationCtx;
 
 /**
@@ -206,6 +208,10 @@ export async function joinTripByInvite(
     joinedAt: Date.now(),
   });
   await ctx.db.patch(invite._id, { uses: invite.uses + 1 });
+  const trip = await ctx.db.get(invite.tripId);
+  if (trip) {
+    await notify(ctx, { userId: trip.organizerId, kind: "trip_join", actorId: userId, tripId: trip._id });
+  }
   return true;
 }
 
