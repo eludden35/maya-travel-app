@@ -6,9 +6,9 @@ alwaysApply: false
 
 # TypeScript / React (App Router)
 
-The stack is locked: **Next.js App Router + strict TypeScript + Tailwind v4 + `@supabase/ssr`** (see [`docs/adr/0001-framework-choice.md`](../../docs/adr/0001-framework-choice.md)). This rule codifies the conventions so we are not re-deciding boundaries on every PR.
+The stack is locked: **Next.js App Router + strict TypeScript + Tailwind v4**, with Convex as the backend (see [`docs/adr/0001-framework-choice.md`](../../docs/adr/0001-framework-choice.md)). This rule codifies the conventions so we are not re-deciding boundaries on every PR.
 
-Pairs with [`project-review-checklist-ts.mdc`](./project-review-checklist-ts.mdc), [`supabase-security.mdc`](./supabase-security.mdc), and the `project-architecture` skill.
+Pairs with [`project-review-checklist-ts.mdc`](./project-review-checklist-ts.mdc), [`convex-security.mdc`](./convex-security.mdc), and the `project-architecture` skill.
 
 ## Default to Server Components
 
@@ -20,22 +20,22 @@ Pairs with [`project-review-checklist-ts.mdc`](./project-review-checklist-ts.mdc
 
 | You need to… | Use | Notes |
 |---|---|---|
-| Render a page from data | **Server Component** + `await createClient()` from `lib/supabase/server` | Default path. Cookies are read; mutations are not done here. |
+| Render a page from data | **Server Component** + a `lib/*.ts` helper (which calls `readQuery` from `lib/convex/server`) | Default path. The auth cookie is read; mutations are not done here. |
 | Mutate data from a form | **Server Action** (`"use server"`) | Form `action={myAction}` from a client form, or invoked via `useFormState` / `useTransition`. |
-| Expose a public URL (webhook, OAuth callback, third-party redirect) | **Route Handler** (`app/.../route.ts`) | Required when a non-React caller needs a stable URL. Magic-link callback in `app/auth/callback/route.ts` is the canonical example. |
-| Run on every request before render | **[`proxy.ts`](../../proxy.ts)** at the repo root (Next.js 16 — formerly `middleware.ts`) | Use sparingly; today its only job is `updateSession` for `@supabase/ssr`. |
+| Expose a public URL (webhook, OAuth callback, third-party redirect) | **Route Handler** (`app/.../route.ts`) | Required when a non-React caller needs a stable URL. Convex Auth's `app/auth/{signin,refresh,signout}/route.ts` are examples. |
+| Run on every request before render | **[`proxy.ts`](../../proxy.ts)** at the repo root (Next.js 16 — formerly `middleware.ts`) | Use sparingly; today its only job is refreshing the Convex Auth access token. |
 | Cache + revalidate data | **Cache Components** primitives (Next 16) | Prefer `'use cache'` + `cacheTag` / `cacheLife` over hand-rolled `unstable_cache`. |
 
 ## Hard rule: server secrets stay server-side
 
-Supabase's server-only secret key (current name **`SUPABASE_SECRET_KEY`** with `sb_secret_*` value; legacy name `SUPABASE_SERVICE_ROLE_KEY`) and every other server-only secret — payment provider keys, webhook signing secrets, internal API tokens — **must not be reachable from the client bundle**. Specifically:
+Server-only secrets — `CONVEX_DEPLOY_KEY` (Vercel and CI only), the Resend key (on the Convex deployment, not in Next.js at all), payment provider keys, webhook signing secrets, internal API tokens — **must not be reachable from the client bundle**. Specifically:
 
-- Do **not** import `process.env.SUPABASE_SECRET_KEY` / `process.env.SUPABASE_SERVICE_ROLE_KEY` (or any module that does) from a file with `"use client"` at the top, or from a file that is imported by such a file.
-- Do **not** put server secrets behind a `NEXT_PUBLIC_*` name. `NEXT_PUBLIC_*` is **inlined into the browser bundle by definition** — that's the whole point of the prefix. A `sb_secret_*` value behind `NEXT_PUBLIC_*` is a leaked database credential; rotate the key in Supabase and fix the env var name.
-- Server-only access lives in clearly named modules (today only `lib/supabase/admin.ts`, which starts with `import "server-only"`). The browser-side client (`lib/supabase/client.ts`) reads only the publishable key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `sb_publishable_*`).
-- The boundary check runs in CI as `pnpm check:secrets` ([`scripts/check-client-secrets.mjs`](../../scripts/check-client-secrets.mjs)): no `"use client"` module may reference the secret key or import the admin client (comments are ignored), `lib/supabase/admin.ts` must keep `import "server-only"`, and no `NEXT_PUBLIC_*` name in `.env.local.example` may look like a secret.
+- Do **not** read a server secret (or import a module that does) from a file with `"use client"` at the top, or from a file imported by such a file.
+- Do **not** put server secrets behind a `NEXT_PUBLIC_*` name. `NEXT_PUBLIC_*` is **inlined into the browser bundle by definition**. `NEXT_PUBLIC_CONVEX_URL` is public by design; nothing else Convex-related is.
+- Server-side Convex access lives in `lib/convex/auth.ts` and `lib/convex/server.ts`, both starting with `import "server-only"`. They call Convex **as the signed-in user** (the access token from the auth cookie); authorization happens in the Convex function, never here.
+- The boundary check runs in CI as `pnpm check:secrets` ([`scripts/check-client-secrets.mjs`](../../scripts/check-client-secrets.mjs)): no `"use client"` module may reference a server secret or import `lib/convex/*` (comments are ignored), both modules must keep `import "server-only"`, and no `NEXT_PUBLIC_*` name in `.env.local.example` may look like a secret.
 
-If a `sb_secret_*` literal ever appears anywhere in the repo (or a `_KEY` env var name appears under `NEXT_PUBLIC_*`), treat it as a leaked-credential incident: **rotate the key in Supabase first, fix the code second.**
+If a deploy key or `re_*` API key ever appears in the repo (or a `_KEY` env var name appears under `NEXT_PUBLIC_*`), treat it as a leaked-credential incident: **rotate the key first, fix the code second.**
 
 If you are unsure where a piece of logic should live, **default to server** and put a thin `"use client"` shell around the parts the user actually clicks.
 
@@ -47,7 +47,7 @@ If you are unsure where a piece of logic should live, **default to server** and 
 
 ## Data shape
 
-- Database row types come from **`supabase gen types typescript`** (added in a follow-up Bead). Don't duplicate types by hand.
+- Backend types come from `convex/schema.ts` and each function's `returns` validator, through `convex/_generated` (`npx convex dev`). The `lib/*.ts` result types mirror those shapes; change both together.
 - Domain language is locked in [`.cursor/skills/project-domain/SKILL.md`](../skills/project-domain/SKILL.md): **trip / member / organizer / expense / share / payout / venue.** Match these names in code, table names, and component names.
 
 ## Strict TypeScript expectations
@@ -58,7 +58,7 @@ If you are unsure where a piece of logic should live, **default to server** and 
 
 ## Imports and aliases
 
-- `@/*` resolves to the repo root (`tsconfig.json`). Prefer `@/lib/supabase/server` over `../../../lib/supabase/server`.
+- `@/*` resolves to the repo root (`tsconfig.json`). Prefer `@/lib/convex/server` over `../../../lib/convex/server`.
 - Group imports: framework / third-party first, then `@/` aliases, then relative.
 
 ## Styling

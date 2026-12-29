@@ -2,8 +2,7 @@ import { redirect } from "next/navigation";
 
 import { submitHandleAction } from "@/app/onboarding/handle/actions";
 import { readInviteToken } from "@/lib/auth-flow";
-import { createClient } from "@/lib/supabase/server";
-import { canCompleteOnboarding, getCurrentProfile } from "@/lib/profiles";
+import { canCompleteOnboarding, getViewer } from "@/lib/profiles";
 import { getTripInvitePreview } from "@/lib/trip-invites";
 
 import { HandleForm } from "./handle-form";
@@ -38,16 +37,11 @@ export default async function OnboardingHandlePage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const viewer = await getViewer();
+  if (!viewer) {
     redirect("/auth/sign-in");
   }
-
-  const existing = await getCurrentProfile();
-  if (existing) {
+  if (viewer.profile) {
     redirect("/");
   }
 
@@ -58,7 +52,7 @@ export default async function OnboardingHandlePage({
     const liveInvite = inviteToken ? await getTripInvitePreview(inviteToken) : null;
     return (
       <InviteOnly
-        email={user.email ?? null}
+        email={viewer.email}
         link={inviteToken === null ? "none" : liveInvite ? "no_new_accounts" : "dead"}
       />
     );
@@ -68,7 +62,7 @@ export default async function OnboardingHandlePage({
   const { error } = await searchParams;
   const errorCopy = errorMessageFor(error);
 
-  const defaultDisplayName = (user.email ?? "")
+  const defaultDisplayName = (viewer.email ?? "")
     .split("@")[0]
     ?.replace(/[^a-zA-Z0-9 ]/g, " ")
     ?.trim()

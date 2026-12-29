@@ -1,11 +1,10 @@
 /**
  * Trip form fields, shared by the trip forms (client) and the trip Server
- * Actions (server), so it stays free of Supabase and `server-only` imports
+ * Actions (server), so it stays free of backend and `server-only` imports
  * (Bead tripplanner-718).
  *
- * The database is the authority: `create_trip` and `update_trip` in
- * `supabase/migrations/20261102180000_trip_lifecycle.sql` validate and answer
- * with a status. The limits here mirror that so a form can say so up front.
+ * The backend is the authority: `trips.create` and `trips.update` in
+ * convex/trips.ts validate and answer with a status. The limits here mirror that so a form can say so up front.
  */
 
 import { CURRENCIES, type CurrencyCode } from "@/lib/money";

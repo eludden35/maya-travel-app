@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Claude Code session worktrees, each a full checkout with its own
     // .next build output. They live inside this folder but aren't part of it.
     ".claude/**",
+    // Convex codegen output (`npx convex dev`).
+    "convex/**/_generated/**",
   ]),
 ]);
 

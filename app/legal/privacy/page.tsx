@@ -7,7 +7,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-const LAST_UPDATED = "2026-04-19";
+const LAST_UPDATED = "2026-12-19";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · Jettison",
@@ -49,7 +49,7 @@ export default function PrivacyPolicyPage() {
           <ul className="flex flex-col gap-2 pl-5 list-disc marker:text-muted">
             <li>
               <strong className="font-medium text-ink">Your account.</strong>{" "}
-              Email address (via Supabase Auth), handle, display name, and
+              Email address (used to sign you in), handle, display name, and
               optional bio.
             </li>
             <li>
@@ -104,9 +104,9 @@ export default function PrivacyPolicyPage() {
 
         <Section number="03" heading="Where data lives">
           <p>
-            Jettison runs on Supabase — Postgres for the database, Supabase
-            Auth for accounts, Supabase Storage for images. Production data
-            is hosted in the United States at MVP. Backups are encrypted
+            Jettison runs on Convex — the database, sign-in sessions and
+            image storage. Production data is hosted in the United States
+            at MVP. Backups are encrypted
             at rest.
           </p>
           <p className="text-secondary text-sm">
@@ -140,7 +140,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="flex flex-col gap-2 pl-5 list-disc marker:text-muted">
             <li>
-              <strong className="font-medium text-ink">Supabase</strong> —
+              <strong className="font-medium text-ink">Convex</strong> —
               database, authentication, storage.
             </li>
             <li>
@@ -151,10 +151,8 @@ export default function PrivacyPolicyPage() {
               will be linked here once the payments slice ships.
             </li>
             <li>
-              <strong className="font-medium text-ink">
-                Email provider (TBD)
-              </strong>{" "}
-              — magic-link sign-in and notification emails.
+              <strong className="font-medium text-ink">Resend</strong> —
+              sign-in code emails, and notification emails later.
             </li>
             <li>
               <strong className="font-medium text-ink">

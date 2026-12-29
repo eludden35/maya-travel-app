@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { signInCodeFor } from "./support/mailpit";
+import { signInCodeFor } from "./support/convex";
 
 test("a new tester signs in, onboards, follows someone and plans a trip", async ({
   browser,

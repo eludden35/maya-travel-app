@@ -1,21 +1,20 @@
 import "server-only";
 
-import type { Database } from "@/database.types";
-import { DataAccessError } from "@/lib/errors";
+import { api } from "@/convex/_generated/api";
+import { readQuery, runMutation } from "@/lib/convex/server";
 import type { Balance } from "@/lib/money";
-import { toFailure, toResult, type Failure } from "@/lib/rpc-result";
-import { createClient } from "@/lib/supabase/server";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
+import { statusFailure, statusResult, type Failure } from "@/lib/rpc-result";
 
 /**
  * Server-only settlement and balance helpers (Bead tripplanner-2o5.3).
  *
- * A settlement records that one member paid another outside the app. Every
- * write goes through an RPC in the `settlements` migration; clients can only
- * read `settlements`, and nobody can change or delete a row. Each RPC checks the
- * caller, charges the `settlement_write` rate limit in the same transaction,
- * and answers with a status that the write helpers below turn into a result
- * union. Read helpers throw `DataAccessError` when a query fails.
+ * A settlement records that one member paid another outside the app. Backed
+ * by convex/money.ts: settlements are append-only, nobody can change or
+ * delete one. Each write function checks the caller, charges the
+ * `settlement_write` rate limit in the same transaction, and answers with a
+ * status that the write helpers below turn into a result union. Read helpers
+ * throw `DataAccessError` when a call fails.
  *
  * Founder decisions (test plan section 12, Q3, 2026-11-08):
  *   - either party records or voids a settlement (`forbidden` for anyone else
@@ -94,23 +93,18 @@ export type VoidSettlementResult =
         | "unknown";
     };
 
-type SettlementRow = Pick<
-  Database["public"]["Tables"]["settlements"]["Row"],
-  | "id"
-  | "trip_id"
-  | "from_id"
-  | "to_id"
-  | "amount"
-  | "reverses_id"
-  | "created_by"
-  | "created_at"
->;
+type SettlementRow = {
+  id: string;
+  trip_id: string;
+  from_id: string;
+  to_id: string;
+  amount: number;
+  reverses_id: string | null;
+  created_by: string;
+  created_at: string;
+};
 
-type TripBalanceRow =
-  Database["public"]["Functions"]["trip_balances"]["Returns"][number];
-
-const SETTLEMENT_COLUMNS =
-  "id, trip_id, from_id, to_id, amount, reverses_id, created_by, created_at";
+type TripBalanceRow = { member_id: string; net: number; is_member: boolean };
 
 /**
  * Each member's net balance on a trip. Returns `[]` unless the viewer is a
@@ -118,96 +112,59 @@ const SETTLEMENT_COLUMNS =
  * included, and the rows sum to zero.
  */
 export async function getTripBalances(tripId: string): Promise<TripBalance[]> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return [];
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("trip_balances", {
-    p_trip_id: tripId,
-  });
-
-  if (error) {
-    throw new DataAccessError("getTripBalances", error);
-  }
-  return (data ?? []).map(toTripBalance);
+  const rows = await readQuery(api.money.balances, { tripId }, "getTripBalances");
+  return rows.map(toTripBalance);
 }
 
-/**
- * A trip's settlements and voids, newest first. Returns `[]` unless the
- * viewer is a member, even on a public trip.
- */
 export async function listTripSettlements(
   tripId: string,
 ): Promise<Settlement[]> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return [];
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("settlements")
-    .select(SETTLEMENT_COLUMNS)
-    .eq("trip_id", tripId)
-    .order("created_at", { ascending: false })
-    .order("id");
-
-  if (error) {
-    throw new DataAccessError("listTripSettlements", error);
-  }
-  return (data ?? []).map(toSettlement);
+  return await readQuery(api.money.listSettlements, { tripId }, "listTripSettlements");
 }
 
-/** Record that one member paid another. Only those two can record it. */
 export async function recordSettlement(
   tripId: string,
   input: SettlementInput,
 ): Promise<RecordSettlementResult> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { ok: false, error: "not_found" };
   }
   const problem = settlementInputError(input);
   if (problem) {
     return { ok: false, error: problem };
   }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .rpc("record_settlement", {
-      p_trip_id: tripId,
-      p_from_id: input.fromId,
-      p_to_id: input.toId,
-      p_amount: input.amount,
-    })
-    .single();
-
-  if (!error && data?.status === "ok" && data.settlement_id) {
-    return { ok: true, settlementId: data.settlement_id };
-  }
-  return toFailure(
+  const result = await runMutation(
+    api.money.recordSettlement,
+    { tripId, fromId: input.fromId, toId: input.toId, amount: input.amount },
     "recordSettlement",
-    data?.status ?? null,
-    error,
-    RECORD_SETTLEMENT_ERRORS,
   );
+  if (result?.status === "ok" && result.settlementId) {
+    return { ok: true, settlementId: result.settlementId };
+  }
+  return statusFailure("recordSettlement", result?.status ?? null, RECORD_SETTLEMENT_ERRORS);
 }
 
-/** Void a settlement. Either party can, once, while both are in the trip. */
 export async function voidSettlement(
   settlementId: string,
 ): Promise<VoidSettlementResult> {
-  if (!isUuid(settlementId)) {
+  if (!isRecordId(settlementId)) {
     return { ok: false, error: "not_found" };
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("void_settlement", {
-    p_settlement_id: settlementId,
-  });
-  return toResult("voidSettlement", data, error, VOID_SETTLEMENT_ERRORS);
+  const status = await runMutation(api.money.voidSettlement, { settlementId }, "voidSettlement");
+  return statusResult("voidSettlement", status, VOID_SETTLEMENT_ERRORS);
 }
 
 /**
- * Catches what can't reach the RPC as typed, so it gets a typed error rather
- * than "unknown": amounts must be whole numbers of minor units, and an id
- * that isn't a UUID can't belong to a member. The RPC checks everything else.
+ * Catches what can't reach the Convex function as typed, so it gets a typed
+ * error rather than "unknown": amounts must be whole numbers of minor units,
+ * and something that isn't a record id can't belong to a member. The
+ * function checks everything else.
  */
 export function settlementInputError(
   input: SettlementInput,
@@ -215,7 +172,7 @@ export function settlementInputError(
   if (!Number.isSafeInteger(input.amount)) {
     return "invalid_amount";
   }
-  if (!isUuid(input.fromId) || !isUuid(input.toId)) {
+  if (!isRecordId(input.fromId) || !isRecordId(input.toId)) {
     return "not_a_member";
   }
   if (input.fromId === input.toId) {

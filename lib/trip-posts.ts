@@ -1,29 +1,34 @@
 import "server-only";
 
-import type { Database } from "@/database.types";
-import { DataAccessError } from "@/lib/errors";
-import { toFailure, toResult, type Failure } from "@/lib/rpc-result";
-import { createClient } from "@/lib/supabase/server";
+import { api } from "@/convex/_generated/api";
+import { readQuery, runMutation } from "@/lib/convex/server";
+import { statusFailure, statusResult, type Failure } from "@/lib/rpc-result";
 
 /**
  * Server-only helpers for text posts inside a trip, and for reporting them
  * (Bead tripplanner-2o5.6).
  *
- * Every read and write goes through an RPC in
- * `supabase/migrations/20261105201232_trip_posts_and_reports.sql`. A trip's
- * posts are for its members only, whatever the trip's visibility; clients
- * have no INSERT, UPDATE or DELETE on `trip_posts` or `reports`. Each write
- * RPC checks who is calling, validates, charges its rate limit (`post` and
- * `post_daily`, or `report`) in the same transaction, and answers with a
- * status that becomes a result union here. So the Server Actions don't wrap
- * these in `withRateLimit`: that would charge twice.
+ * Backed by convex/posts.ts. A trip's posts are for its members only,
+ * whatever the trip's visibility. Each write function checks who is calling,
+ * validates, charges its rate limit (`post` and `post_daily`, or `report`)
+ * in the same transaction, and answers with a status that becomes a result
+ * union here.
  *
- * Reads throw `DataAccessError` when a query fails, so an outage doesn't
+ * Reads throw `DataAccessError` when a call fails, so an outage doesn't
  * look like a trip with no posts.
  */
 
-export type TripPost =
-  Database["public"]["Functions"]["get_trip_posts"]["Returns"][number];
+export type TripPost = {
+  id: string;
+  author_id: string;
+  author_handle: string;
+  author_display_name: string;
+  body: string;
+  created_at: string;
+  is_own: boolean;
+  taken_down: boolean;
+  reported_by_me: boolean;
+};
 
 /** How many posts the trip page shows at a time. */
 export const TRIP_POSTS_PAGE_SIZE = 50;
@@ -75,19 +80,12 @@ export async function getTripPosts(
   tripId: string,
   before?: string,
 ): Promise<TripPostsPage> {
-  const supabase = await createClient();
-
   // One more than a page, to know whether there's an older one.
-  const { data, error } = await supabase.rpc("get_trip_posts", {
-    p_trip_id: tripId,
-    p_before: before,
-    p_limit: TRIP_POSTS_PAGE_SIZE + 1,
-  });
-
-  if (error) {
-    throw new DataAccessError("getTripPosts", error);
-  }
-  const rows = data ?? [];
+  const rows = await readQuery(
+    api.posts.tripPosts,
+    { tripId, before: before ?? null, limit: TRIP_POSTS_PAGE_SIZE + 1 },
+    "getTripPosts",
+  );
   return {
     posts: rows.slice(0, TRIP_POSTS_PAGE_SIZE),
     hasOlder: rows.length > TRIP_POSTS_PAGE_SIZE,
@@ -99,31 +97,19 @@ export async function createTripPost(
   tripId: string,
   body: string,
 ): Promise<CreateTripPostResult> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .rpc("create_trip_post", { p_trip_id: tripId, p_body: body })
-    .single();
-
-  if (!error && data?.status === "ok" && data.post_id) {
-    return { ok: true, postId: data.post_id };
+  const result = await runMutation(api.posts.create, { tripId, body }, "createTripPost");
+  if (result?.status === "ok" && result.postId) {
+    return { ok: true, postId: result.postId };
   }
-  return toFailure(
-    "createTripPost",
-    data?.status ?? null,
-    error,
-    CREATE_TRIP_POST_ERRORS,
-  );
+  return statusFailure("createTripPost", result?.status ?? null, CREATE_TRIP_POST_ERRORS);
 }
 
 /** Delete one of the caller's own posts. Nobody else can (founder decision Q1). */
 export async function deleteTripPost(
   postId: string,
 ): Promise<DeleteTripPostResult> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("delete_trip_post", {
-    p_post_id: postId,
-  });
-  return toResult("deleteTripPost", data, error, DELETE_TRIP_POST_ERRORS);
+  const status = await runMutation(api.posts.remove, { postId }, "deleteTripPost");
+  return statusResult("deleteTripPost", status, DELETE_TRIP_POST_ERRORS);
 }
 
 /**
@@ -135,13 +121,8 @@ export async function reportTripPost(
   reason: string,
   note: string | null,
 ): Promise<ReportTripPostResult> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("report_trip_post", {
-    p_post_id: postId,
-    p_reason: reason,
-    p_note: note ?? undefined,
-  });
-  return toResult("reportTripPost", data, error, REPORT_TRIP_POST_ERRORS);
+  const status = await runMutation(api.posts.report, { postId, reason, note }, "reportTripPost");
+  return statusResult("reportTripPost", status, REPORT_TRIP_POST_ERRORS);
 }
 
 const CREATE_TRIP_POST_ERRORS: readonly Failure<CreateTripPostResult>[] = [

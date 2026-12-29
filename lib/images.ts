@@ -1,62 +1,58 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-
 import sharp from "sharp";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { Database } from "@/database.types";
-import { DataAccessError } from "@/lib/errors";
-import { RATE_LIMITS, withRateLimit } from "@/lib/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient as createServerClient } from "@/lib/supabase/server";
-
-type ImagesClient = SupabaseClient<Database>;
+import { api } from "@/convex/_generated/api";
+import { readQuery, runMutation } from "@/lib/convex/server";
 
 /**
- * Server-only image-pipeline helpers (Bead tripplanner-s3a.4).
+ * Image upload + moderation pipeline (Bead tripplanner-s3a.4), backed by
+ * convex/images.ts and Convex file storage.
  *
- * Single legitimate write path for user-uploaded images. Five public helpers:
+ * Strict pre-moderation (ADR 0002): no image is visible to anyone but its
+ * uploader and moderators until a moderator approves it.
  *
- *   - uploadPendingImage   — server-side EXIF strip + bucket put + row insert.
- *   - getImageById         — RLS-respecting read.
- *   - markImageApproved    — moderator-only; cross-bucket move + audit.
- *   - markImageRejected    — moderator-only; status flip + audit.
- *   - getPendingImageQueue — moderator-only; oldest-first review queue.
+ *   1. This server re-encodes the upload with sharp, which drops EXIF
+ *      (including GPS) and auto-rotates, before anything is stored.
+ *   2. `images.generateUploadUrl` charges `images_upload` (10 an hour) and
+ *      hands back a one-time upload URL; the cleaned bytes go there.
+ *   3. `images.recordPending` checks the stored file's type and size and
+ *      records the image as `pending_review`.
+ *   4. A moderator approves or rejects it (`markImageApproved` /
+ *      `markImageRejected`), recorded in `moderationDecisions`.
  *
- * Hard rule (.cursor/rules/supabase-security.mdc #2 + ADR 0002): every
- * uploaded image is invisible to anyone but the uploader and moderators
- * until a human moderator approves it. The substrate satisfies the rule
- * via three orthogonal layers (images RLS + storage.objects RLS on
- * images-pending + write-only-by-admin-client images-approved); see the
- * 20260419190000_images_pipeline.sql header for the full citation. This
- * module is the only legitimate way the substrate gets exercised.
- *
- * EXIF strip is implemented via `sharp` re-encoding the file. `sharp`
- * drops ALL metadata as a side effect of re-encoding — EXIF GPS, color-
- * profile injection, polyglot/jpg-with-PDF-payload all get neutralized
- * because the output buffer is freshly written from the decoded pixel
- * matrix. The strip happens BEFORE any bucket write or DB insert; if the
- * file isn't a parseable image, the helper short-circuits with
- * `invalid_image_type` and no row exists.
+ * The CSAM-scan seam (s3a.5) sits between 1 and 3: `pending_media` is kept
+ * for it. Image URLs come from `ctx.storage.getUrl`, unguessable, and the
+ * functions hand them only to people allowed to see the image.
  */
 
-// ----------------------------------------------------------------------------
-// Public types
-// ----------------------------------------------------------------------------
+export type ImageState = "pending_media" | "pending_review" | "approved" | "rejected";
+export type RejectionReason =
+  | "nudity"
+  | "violence"
+  | "minors"
+  | "csam"
+  | "unrelated_to_trip"
+  | "spam"
+  | "other";
 
-export type ImageRow = Database["public"]["Tables"]["images"]["Row"];
-type ImageInsert = Database["public"]["Tables"]["images"]["Insert"];
-type ModerationDecisionInsert =
-  Database["public"]["Tables"]["moderation_decisions"]["Insert"];
-export type ImageState = Database["public"]["Enums"]["image_state"];
-export type RejectionReason = Database["public"]["Enums"]["rejection_reason"];
+export type ImageRow = {
+  id: string;
+  uploader_id: string;
+  state: string;
+  intended_use: string;
+  rejection_reason: string | null;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  mime_type: string;
+  url: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
 
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB; mirrors images.bytes CHECK.
+const MAX_BYTES = 10 * 1024 * 1024;
 type AcceptedMime = "image/jpeg" | "image/webp" | "image/png";
-
-const PENDING_BUCKET = "images-pending";
-const APPROVED_BUCKET = "images-approved";
 
 export type UploadResult =
   | { ok: true; image: ImageRow }
@@ -74,76 +70,18 @@ export type UploadResult =
     };
 
 export type ApproveResult =
-  | { ok: true; image: ImageRow }
-  | {
-      ok: false;
-      error:
-        | "not_found"
-        | "wrong_state"
-        | "storage_failed"
-        | "unauthorized"
-        | "unknown";
-    };
+  | { ok: true }
+  | { ok: false; error: "not_found" | "wrong_state" | "unauthorized" | "unknown" };
 
 export type RejectResult =
-  | { ok: true; image: ImageRow }
-  | {
-      ok: false;
-      error: "not_found" | "wrong_state" | "unauthorized" | "unknown";
-    };
-
-// ----------------------------------------------------------------------------
-// Internal helpers
-// ----------------------------------------------------------------------------
-
-async function isModerator(
-  client: ImagesClient,
-  profileId: string,
-): Promise<boolean> {
-  const { data, error } = await client
-    .from("profiles")
-    .select("is_moderator")
-    .eq("id", profileId)
-    .maybeSingle();
-  if (error) {
-    console.error("isModerator check failed", error.message);
-    return false;
-  }
-  return data?.is_moderator === true;
-}
-
-function extensionForMime(mime: AcceptedMime): string {
-  switch (mime) {
-    case "image/jpeg":
-      return "jpg";
-    case "image/webp":
-      return "webp";
-    case "image/png":
-      return "png";
-  }
-}
+  | { ok: true }
+  | { ok: false; error: "not_found" | "wrong_state" | "unauthorized" | "unknown" };
 
 type StripResult =
-  | {
-      ok: true;
-      buffer: Buffer;
-      mime: AcceptedMime;
-      width: number | null;
-      height: number | null;
-    }
+  | { ok: true; buffer: Buffer; mime: AcceptedMime; width: number | null; height: number | null }
   | { ok: false; error: "invalid_image_type" | "exif_strip_failed" };
 
-/**
- * Re-encode `input` into a canonical jpeg/webp/png buffer with ALL metadata
- * stripped. Side effect: validates the file is actually an image of an
- * accepted format.
- *
- * Implementation note: `sharp` drops metadata by default unless `.withMetadata()`
- * is called explicitly. We never call that, so EXIF (including GPS), XMP,
- * IPTC, and ICC profile blocks are dropped. The pixel matrix is fully decoded
- * and re-encoded, which neutralizes polyglot / malicious-color-profile attacks
- * because the output bytes are freshly written.
- */
+/** Re-encode with sharp: drops every metadata block, applies EXIF rotation. */
 async function stripExifAndReencode(input: Buffer): Promise<StripResult> {
   let pipeline: sharp.Sharp;
   let metadata: sharp.Metadata;
@@ -154,19 +92,18 @@ async function stripExifAndReencode(input: Buffer): Promise<StripResult> {
     return { ok: false, error: "invalid_image_type" };
   }
 
-  const format = metadata.format;
-  let outputMime: AcceptedMime;
-  let encoded: Buffer;
+  let mime: AcceptedMime;
+  let buffer: Buffer;
   try {
-    if (format === "jpeg" || format === "jpg") {
-      outputMime = "image/jpeg";
-      encoded = await pipeline.jpeg({ quality: 90 }).toBuffer();
-    } else if (format === "webp") {
-      outputMime = "image/webp";
-      encoded = await pipeline.webp({ quality: 90 }).toBuffer();
-    } else if (format === "png") {
-      outputMime = "image/png";
-      encoded = await pipeline.png().toBuffer();
+    if (metadata.format === "jpeg" || metadata.format === "jpg") {
+      mime = "image/jpeg";
+      buffer = await pipeline.jpeg({ quality: 90 }).toBuffer();
+    } else if (metadata.format === "webp") {
+      mime = "image/webp";
+      buffer = await pipeline.webp({ quality: 90 }).toBuffer();
+    } else if (metadata.format === "png") {
+      mime = "image/png";
+      buffer = await pipeline.png().toBuffer();
     } else {
       return { ok: false, error: "invalid_image_type" };
     }
@@ -180,406 +117,102 @@ async function stripExifAndReencode(input: Buffer): Promise<StripResult> {
 
   return {
     ok: true,
-    buffer: encoded,
-    mime: outputMime,
+    buffer,
+    mime,
     width: typeof metadata.width === "number" ? metadata.width : null,
     height: typeof metadata.height === "number" ? metadata.height : null,
   };
 }
 
-// ----------------------------------------------------------------------------
-// Public API
-// ----------------------------------------------------------------------------
-
-/**
- * Server-only upload entrypoint. Called by per-consumer Server Action wrappers
- * (e.g. tripplanner-s3a.21 avatar upload, tripplanner-s3a.7 post composer).
- *
- * Order of operations (each step short-circuits on failure):
- *   1. `withRateLimit(IMAGES_UPLOAD)` — per-user throttle (10/hour).
- *   2. file-size check (<= 10 MB).
- *   3. `sharp` strip + re-encode → canonical jpeg/webp/png buffer.
- *      The strip happens BEFORE any bucket write or DB insert, satisfying
- *      the AC line "EXIF GPS strip runs server-side before any row is
- *      inserted."
- *   4. admin-client `upload` into images-pending/{uploader}/{uuid}.{ext}.
- *   5. admin-client `insert` into `images`. If this fails, we delete the
- *      orphaned bucket object so we don't leak bytes.
- *
- * Steps 4 and 5 must use the admin client: since 20261029120000_rls_hardening
- * clients have no INSERT on `images` and no storage policy for
- * images-pending uploads, so this helper — after the sharp re-encode — is
- * the only way an image enters the moderation queue. The uploader id comes
- * from the verified session, never from the caller.
- *
- * Returns a discriminated-union result; never throws across the trust
- * boundary.
- *
- * TODO(s3a.5): once the CSAM scan ships, this helper should insert with
- * `state = 'pending_media'` and call into the s3a.5 vendor wrapper, which
- * UPDATEs to `pending_review` on a passing scan (and remains in
- * `pending_media` on vendor outage — failure-closed). Until then we insert
- * directly with `state = 'pending_review'` so the existing four-state
- * machine collapses to the AC's three-state set at runtime.
- */
+/** Upload an image for the signed-in user, as `pending_review`. */
 export async function uploadPendingImage(
   file: File,
-  opts: { uploaderId: string; intendedUse: "avatar" | "post" },
+  opts: { intendedUse: "avatar" | "post" },
 ): Promise<UploadResult> {
-  const rate = await withRateLimit(RATE_LIMITS.IMAGES_UPLOAD, async () => {
-    if (file.size > MAX_BYTES) {
-      return { ok: false as const, error: "file_too_large" as const };
-    }
-    if (file.size <= 0) {
-      return { ok: false as const, error: "invalid_image_type" as const };
-    }
-
-    const sessionClient = await createServerClient();
-    const {
-      data: { user },
-    } = await sessionClient.auth.getUser();
-    if (!user || user.id !== opts.uploaderId) {
-      return { ok: false as const, error: "unauthorized" as const };
-    }
-
-    const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const stripped = await stripExifAndReencode(inputBuffer);
-    if (!stripped.ok) {
-      return { ok: false as const, error: stripped.error };
-    }
-
-    const imageId = randomUUID();
-    const ext = extensionForMime(stripped.mime);
-    const pendingPath = `${user.id}/${imageId}.${ext}`;
-
-    const adminClient = createAdminClient();
-    const { error: uploadError } = await adminClient.storage
-      .from(PENDING_BUCKET)
-      .upload(pendingPath, stripped.buffer, {
-        contentType: stripped.mime,
-        upsert: false,
-      });
-    if (uploadError) {
-      console.error(
-        "uploadPendingImage storage upload failed",
-        uploadError.message,
-      );
-      return { ok: false as const, error: "storage_failed" as const };
-    }
-
-    const insertRow: ImageInsert = {
-      id: imageId,
-      uploader_id: user.id,
-      // TODO(s3a.5): change to "pending_media" once the CSAM scan landing
-      // in tripplanner-s3a.5 owns the pending_media → pending_review
-      // transition. Inserting directly as pending_review until then keeps
-      // the existing AC three-state set live at runtime.
-      state: "pending_review",
-      intended_use: opts.intendedUse,
-      pending_path: pendingPath,
-      bytes: stripped.buffer.length,
-      width: stripped.width,
-      height: stripped.height,
-      mime_type: stripped.mime,
-    };
-
-    const { data: inserted, error: insertError } = await adminClient
-      .from("images")
-      .insert(insertRow)
-      .select("*")
-      .single();
-
-    if (insertError || !inserted) {
-      // Roll back the orphaned bucket object so we don't leak bytes.
-      const { error: cleanupError } = await adminClient.storage
-        .from(PENDING_BUCKET)
-        .remove([pendingPath]);
-      if (cleanupError) {
-        console.error(
-          "uploadPendingImage cleanup-after-insert-failure remove failed",
-          cleanupError.message,
-        );
-      }
-      console.error(
-        "uploadPendingImage insert failed",
-        insertError?.code,
-        insertError?.message,
-      );
-      return { ok: false as const, error: "unknown" as const };
-    }
-
-    return { ok: true as const, image: inserted };
-  });
-
-  if (!rate.ok) {
-    if (rate.error === "rate_limited") {
-      return {
-        ok: false,
-        error: "rate_limited",
-        retryAfterSeconds: rate.retryAfterSeconds,
-      };
-    }
-    return { ok: false, error: rate.error };
+  if (file.size > MAX_BYTES) {
+    return { ok: false, error: "file_too_large" };
+  }
+  if (file.size <= 0) {
+    return { ok: false, error: "invalid_image_type" };
   }
 
-  // Inner work returned its own discriminated union. Hoist it out of the
-  // rate-limit envelope.
-  return rate.value;
-}
-
-/**
- * Fetch an image row by id. Respects RLS — pending images return null for
- * non-uploader, non-moderator viewers. Used by per-consumer render paths
- * (e.g. avatar render) and by the moderator queue UI (s3a.6).
- */
-export async function getImageById(id: string): Promise<ImageRow | null> {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase
-    .from("images")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) {
-    throw new DataAccessError("getImageById", error);
-  }
-  return data;
-}
-
-/**
- * Approve an image. Only callable by moderators. Side effects, in order:
- *   1. read-and-verify (must exist; must be in pending_media or
- *      pending_review).
- *   2. admin-client `copy` from images-pending → images-approved.
- *   3. UPDATE images.state = 'approved' + approved_path + reviewed_at +
- *      reviewed_by, via the admin client (uniform with the bucket move).
- *   4. INSERT moderation_decisions row.
- *   5. admin-client `remove` of the pending object. A failure here is
- *      logged but treated as success; the moderation-decision audit row
- *      is the source of truth, and an orphaned pending file gets pruned
- *      by the rejected-cleanup follow-up job (plan §10).
- *
- * Idempotency: a second call after success finds the row in 'approved'
- * and returns `wrong_state`.
- */
-export async function markImageApproved(
-  id: string,
-  opts: { moderatorId: string; notes?: string },
-): Promise<ApproveResult> {
-  const sessionClient = await createServerClient();
-  const {
-    data: { user },
-  } = await sessionClient.auth.getUser();
-  if (!user || user.id !== opts.moderatorId) {
-    return { ok: false, error: "unauthorized" };
-  }
-  if (!(await isModerator(sessionClient, user.id))) {
-    return { ok: false, error: "unauthorized" };
+  const stripped = await stripExifAndReencode(Buffer.from(await file.arrayBuffer()));
+  if (!stripped.ok) {
+    return { ok: false, error: stripped.error };
   }
 
-  const adminClient = createAdminClient();
-  const { data: existing, error: readError } = await adminClient
-    .from("images")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (readError) {
-    console.error("markImageApproved read failed", readError.message);
+  const upload = await runMutation(api.images.generateUploadUrl, {}, "uploadPendingImage");
+  if (upload === null) {
     return { ok: false, error: "unknown" };
   }
-  if (!existing) {
-    return { ok: false, error: "not_found" };
+  if (upload.status === "rate_limited") {
+    return { ok: false, error: "rate_limited", retryAfterSeconds: upload.retryAfterSeconds };
   }
-  if (existing.state !== "pending_media" && existing.state !== "pending_review") {
-    return { ok: false, error: "wrong_state" };
+  if (upload.status !== "ok" || upload.url === null) {
+    return { ok: false, error: "unauthorized" };
   }
 
-  const ext = existing.pending_path.split(".").pop() ?? "bin";
-  const approvedPath = `${existing.id}.${ext}`;
-
-  const { error: copyError } = await adminClient.storage
-    .from(PENDING_BUCKET)
-    .copy(existing.pending_path, approvedPath, {
-      destinationBucket: APPROVED_BUCKET,
+  let storageId: string;
+  try {
+    const response = await fetch(upload.url, {
+      method: "POST",
+      headers: { "Content-Type": stripped.mime },
+      body: new Uint8Array(stripped.buffer),
     });
-  if (copyError) {
-    console.error("markImageApproved copy failed", copyError.message);
+    if (!response.ok) {
+      console.error("uploadPendingImage storage upload failed", response.status);
+      return { ok: false, error: "storage_failed" };
+    }
+    ({ storageId } = (await response.json()) as { storageId: string });
+  } catch (err) {
+    console.error("uploadPendingImage storage upload failed", err instanceof Error ? err.message : String(err));
     return { ok: false, error: "storage_failed" };
   }
 
-  const { data: updated, error: updateError } = await adminClient
-    .from("images")
-    .update({
-      state: "approved",
-      approved_path: approvedPath,
-      reviewed_at: new Date().toISOString(),
-      reviewed_by: opts.moderatorId,
-    })
-    .eq("id", id)
-    .select("*")
-    .single();
-  if (updateError || !updated) {
-    console.error(
-      "markImageApproved update failed",
-      updateError?.code,
-      updateError?.message,
-    );
-    return { ok: false, error: "unknown" };
-  }
-
-  const decision: ModerationDecisionInsert = {
-    image_id: id,
-    verdict: "approve",
-    notes: opts.notes ?? null,
-    reviewer_kind: "human",
-    reviewer_id: opts.moderatorId,
-  };
-  const { error: auditError } = await adminClient
-    .from("moderation_decisions")
-    .insert(decision);
-  if (auditError) {
-    console.error(
-      "markImageApproved audit insert failed",
-      auditError.code,
-      auditError.message,
-    );
-    return { ok: false, error: "unknown" };
-  }
-
-  const { error: removeError } = await adminClient.storage
-    .from(PENDING_BUCKET)
-    .remove([existing.pending_path]);
-  if (removeError) {
-    // The pending-bucket object is now orphaned but the public surface is
-    // correct. Log + return ok; cleanup job sweeps later.
-    console.error(
-      "markImageApproved pending remove failed (orphan left)",
-      removeError.message,
-    );
-  }
-
-  return { ok: true, image: updated };
+  const image = await runMutation(
+    api.images.recordPending,
+    { storageId, intendedUse: opts.intendedUse, width: stripped.width, height: stripped.height },
+    "uploadPendingImage",
+  );
+  return image ? { ok: true, image } : { ok: false, error: "unknown" };
 }
 
-/**
- * Reject an image. Side effects: state flip to 'rejected' + reason +
- * reviewed_at + reviewed_by; INSERT moderation_decisions. Pending file is
- * RETAINED in images-pending for the audit window and pruned by a future
- * cleanup job (plan §10). Idempotency: a second call finds the row in
- * 'rejected' and returns `wrong_state`.
- */
+/** An approved image for anyone; a pending one only for its uploader or a moderator. */
+export async function getImageById(id: string): Promise<ImageRow | null> {
+  return await readQuery(api.images.get, { imageId: id }, "getImageById");
+}
+
+export async function markImageApproved(
+  id: string,
+  opts: { notes?: string } = {},
+): Promise<ApproveResult> {
+  const status = await runMutation(api.images.approve, { imageId: id, notes: opts.notes }, "markImageApproved");
+  if (status === "ok") return { ok: true };
+  if (status === "not_found" || status === "wrong_state" || status === "unauthorized") {
+    return { ok: false, error: status };
+  }
+  return { ok: false, error: "unknown" };
+}
+
 export async function markImageRejected(
   id: string,
-  opts: {
-    moderatorId: string;
-    reason: RejectionReason;
-    notes?: string;
-  },
+  opts: { reason: RejectionReason; notes?: string },
 ): Promise<RejectResult> {
-  const sessionClient = await createServerClient();
-  const {
-    data: { user },
-  } = await sessionClient.auth.getUser();
-  if (!user || user.id !== opts.moderatorId) {
-    return { ok: false, error: "unauthorized" };
+  const status = await runMutation(
+    api.images.reject,
+    { imageId: id, reason: opts.reason, notes: opts.notes },
+    "markImageRejected",
+  );
+  if (status === "ok") return { ok: true };
+  if (status === "not_found" || status === "wrong_state" || status === "unauthorized") {
+    return { ok: false, error: status };
   }
-  if (!(await isModerator(sessionClient, user.id))) {
-    return { ok: false, error: "unauthorized" };
-  }
-
-  const adminClient = createAdminClient();
-  const { data: existing, error: readError } = await adminClient
-    .from("images")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (readError) {
-    console.error("markImageRejected read failed", readError.message);
-    return { ok: false, error: "unknown" };
-  }
-  if (!existing) {
-    return { ok: false, error: "not_found" };
-  }
-  if (existing.state !== "pending_media" && existing.state !== "pending_review") {
-    return { ok: false, error: "wrong_state" };
-  }
-
-  const { data: updated, error: updateError } = await adminClient
-    .from("images")
-    .update({
-      state: "rejected",
-      rejection_reason: opts.reason,
-      reviewed_at: new Date().toISOString(),
-      reviewed_by: opts.moderatorId,
-    })
-    .eq("id", id)
-    .select("*")
-    .single();
-  if (updateError || !updated) {
-    console.error(
-      "markImageRejected update failed",
-      updateError?.code,
-      updateError?.message,
-    );
-    return { ok: false, error: "unknown" };
-  }
-
-  const decision: ModerationDecisionInsert = {
-    image_id: id,
-    verdict: "reject",
-    rejection_reason: opts.reason,
-    notes: opts.notes ?? null,
-    reviewer_kind: "human",
-    reviewer_id: opts.moderatorId,
-  };
-  const { error: auditError } = await adminClient
-    .from("moderation_decisions")
-    .insert(decision);
-  if (auditError) {
-    console.error(
-      "markImageRejected audit insert failed",
-      auditError.code,
-      auditError.message,
-    );
-    return { ok: false, error: "unknown" };
-  }
-
-  return { ok: true, image: updated };
+  return { ok: false, error: "unknown" };
 }
 
-/**
- * Read the moderator review queue, ordered by oldest-first. Caller must be
- * a moderator; the underlying RLS already enforces this for non-moderators
- * (they would just see their own rows back), but the helper checks up-front
- * so the caller gets a clean empty array rather than a confusing partial
- * view.
- *
- * Called by tripplanner-s3a.6 (moderator queue UI).
- */
+/** The moderator review queue, oldest first. Empty for anyone else. */
 export async function getPendingImageQueue(
   opts: { limit?: number; intendedUse?: "avatar" | "post" } = {},
 ): Promise<ImageRow[]> {
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
-  if (!(await isModerator(supabase, user.id))) return [];
-
-  let query = supabase
-    .from("images")
-    .select("*")
-    .in("state", ["pending_media", "pending_review"])
-    .order("created_at", { ascending: true })
-    .limit(opts.limit ?? 50);
-
-  if (opts.intendedUse) {
-    query = query.eq("intended_use", opts.intendedUse);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("getPendingImageQueue failed", error.message);
-    return [];
-  }
-  return data ?? [];
+  return await readQuery(api.images.pendingQueue, opts, "getPendingImageQueue");
 }

@@ -1,7 +1,8 @@
 import "server-only";
 
+import { api } from "@/convex/_generated/api";
+import { readQuery, runMutation } from "@/lib/convex/server";
 import { CURRENT_TOS_VERSION, type TosVersion } from "@/lib/legal";
-import { createClient as createServerClient } from "@/lib/supabase/server";
 
 /**
  * Server-only ToS data-layer helpers (Bead tripplanner-s3a.24).
@@ -10,20 +11,14 @@ import { createClient as createServerClient } from "@/lib/supabase/server";
  * acceptance happens inside the `complete_onboarding` RPC together with the
  * profile insert (`lib/profiles.ts#completeOnboarding`). `acceptCurrentTos`
  * here is for the re-acceptance interstitial after a version bump (the
- * deferred `tripplanner-s3a.27` flow). Clients cannot insert into
- * `tos_acceptances` directly; both paths go through RPCs.
- *
- * Why server-only: the helpers issue authenticated Supabase calls under
- * the caller's session cookie, which means RLS still applies. Pulling
- * these into the browser would either require shipping the secret key
- * (forbidden) or re-implementing RLS in the client (worse). See
- * `.cursor/rules/supabase-security.mdc`.
+ * deferred `tripplanner-s3a.27` flow). Both paths go through Convex
+ * mutations (convex/profiles.ts, convex/tos.ts), which stamp the time
+ * themselves.
  *
  * Constants/types vs helpers split: `CURRENT_TOS_VERSION` and `TosVersion`
  * live in `lib/legal.ts` because they have a different change rate (a
  * one-line bump per ToS revision) and a different review surface (legal
- * copy review) than this file's Supabase-touching code. Same shape as the
- * `lib/profiles.ts` / `lib/rate-limit.ts` split already in the repo.
+ * copy review) than this file's data-access code.
  *
  * IP / UA masking lives here — not in the SQL CHECK constraints — so the
  * masking is testable, reviewable in PRs, and applied consistently before
@@ -166,72 +161,58 @@ export function getCurrentTosVersion(): TosVersion {
 }
 
 /**
- * True when `profileId` has an acceptance row for the current ToS version.
- * RLS-respecting: the calling session must be `profileId` (or a moderator)
- * for the row to be visible; from any other session this returns false
- * even if a row exists, which is the conservative answer for a gate
- * helper.
- *
- * Used by the deferred `tripplanner-s3a.27` re-acceptance interstitial as
- * the route-guard predicate. Not consumed by this chunk's gate (the
- * Server Action records a fresh acceptance after `createProfile` succeeds
- * rather than checking for one), but shipped here so s3a.27 reuses the
- * same data-layer path.
+ * True when the signed-in user has accepted the current ToS version; false
+ * when signed out, the conservative answer for a gate helper. For the
+ * deferred `tripplanner-s3a.27` re-acceptance interstitial.
  */
-export async function hasAcceptedCurrentTos(
-  profileId: string,
-): Promise<boolean> {
-  const supabase = await createServerClient();
-  const { count, error } = await supabase
-    .from("tos_acceptances")
-    .select("*", { count: "exact", head: true })
-    .eq("profile_id", profileId)
-    .eq("version", CURRENT_TOS_VERSION);
-  if (error) {
-    console.error("hasAcceptedCurrentTos failed", error.message);
+export async function hasAcceptedCurrentTos(): Promise<boolean> {
+  try {
+    return await readQuery(
+      api.tos.hasAccepted,
+      { version: CURRENT_TOS_VERSION },
+      "hasAcceptedCurrentTos",
+    );
+  } catch (error) {
+    console.error(error);
     return false;
   }
-  return (count ?? 0) > 0;
 }
 
 /**
- * Record (or no-op) an acceptance row for the signed-in user against
- * `CURRENT_TOS_VERSION`, via the `accept_tos` RPC. Idempotent on
- * `(profile_id, version)`; a repeat call returns `alreadyAccepted: true`.
- * The RPC charges the `tos_accept` rate limit and stamps `accepted_at`
- * itself, so a direct API caller cannot backdate an acceptance.
+ * Record (or no-op) an acceptance for the signed-in user against
+ * `CURRENT_TOS_VERSION`. Idempotent on (user, version); a repeat call
+ * returns `alreadyAccepted: true`. Charges the `tos_accept` rate limit.
  *
  * `opts.ip` and `opts.userAgent` are masked / truncated INSIDE this
  * helper (see `maskIp` and `truncateUserAgent` above). The caller passes
  * the raw values from the request headers; the raw form never reaches the
- * DB.
+ * database.
  */
 export async function acceptCurrentTos(opts?: {
   ip?: string | null;
   userAgent?: string | null;
 }): Promise<AcceptResult> {
-  const supabase = await createServerClient();
-  const { data, error } = await supabase.rpc("accept_tos", {
-    p_version: CURRENT_TOS_VERSION,
-    p_ip: maskIp(opts?.ip) ?? undefined,
-    p_user_agent: truncateUserAgent(opts?.userAgent) ?? undefined,
-  });
-
-  if (error) {
-    console.error("acceptCurrentTos failed", error.code, error.message);
-    return { ok: false, error: "unknown" };
-  }
-
-  switch (data) {
+  const status = await runMutation(
+    api.tos.accept,
+    {
+      version: CURRENT_TOS_VERSION,
+      ip: maskIp(opts?.ip),
+      userAgent: truncateUserAgent(opts?.userAgent),
+    },
+    "acceptCurrentTos",
+  );
+  switch (status) {
     case "ok":
       return { ok: true, alreadyAccepted: false };
     case "already_accepted":
       return { ok: true, alreadyAccepted: true };
     case "rate_limited":
     case "unauthorized":
-      return { ok: false, error: data };
+      return { ok: false, error: status };
     default:
-      console.error("acceptCurrentTos returned an unexpected status", data);
+      if (status !== null) {
+        console.error("acceptCurrentTos returned an unexpected status", status);
+      }
       return { ok: false, error: "unknown" };
   }
 }

@@ -1,7 +1,7 @@
 # 0001. Web framework: Next.js App Router + TypeScript + Tailwind v4 + `@supabase/ssr` + Vercel
 
 - Date: 2026-04-18
-- Status: Accepted
+- Status: Accepted (backend superseded by [0003](0003-convex-backend.md): Supabase → Convex)
 
 ## Context
 

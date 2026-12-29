@@ -22,14 +22,14 @@ import {
   removeTripMember,
   updateTrip,
 } from "@/lib/trips";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action wrappers for the trip lifecycle (Bead tripplanner-718).
  *
  * Same shape as `app/_actions/follows-actions.ts`: the `"use server"`
  * boundary, `revalidatePath` and redirects live here so `lib/trips.ts` stays
- * a plain data layer, and ids from the client are checked with `isUuid`
+ * a plain data layer, and ids from the client are checked with `isRecordId`
  * before anything reaches the database.
  *
  * Rate limiting happens inside each RPC (`trip_create` / `trip_write`), in
@@ -76,7 +76,7 @@ export async function updateTripAction(
   _previous: TripFormState,
   formData: FormData,
 ): Promise<TripFormState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { error: formError("not_found") };
   }
   const result = await updateTrip(tripId, readTripDetails(formData));
@@ -91,7 +91,7 @@ export async function updateTripAction(
 export async function deleteTripAction(
   tripId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { error: CONFIRM_COPY.not_found };
   }
   const result = await deleteTrip(tripId);
@@ -107,7 +107,7 @@ export async function deleteTripAction(
 export async function leaveTripAction(
   tripId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return { error: CONFIRM_COPY.not_found };
   }
   const result = await leaveTrip(tripId);
@@ -124,7 +124,7 @@ export async function removeTripMemberAction(
   tripId: string,
   profileId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId) || !isUuid(profileId)) {
+  if (!isRecordId(tripId) || !isRecordId(profileId)) {
     return { error: CONFIRM_COPY.not_found };
   }
   const result = await removeTripMember(tripId, profileId);

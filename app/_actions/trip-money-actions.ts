@@ -22,13 +22,13 @@ import {
 import { isCurrencyCode, type CurrencyCode } from "@/lib/money";
 import { recordSettlement, voidSettlement } from "@/lib/settlements";
 import { getTripById } from "@/lib/trips";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action wrappers for costs and payments (Bead tripplanner-2o5.5).
  *
  * Same shape as `trips-actions.ts`: ids from the client are checked with
- * `isUuid`, and every message comes from `trip-money-copy.ts`, so no database
+ * `isRecordId`, and every message comes from `trip-money-copy.ts`, so no database
  * text reaches the browser. Each RPC charges its own rate limit in the same
  * transaction as the write, so these wrappers don't call `withRateLimit`.
  */
@@ -51,7 +51,7 @@ export async function saveExpenseAction(
   previous: ExpenseFormState,
   formData: FormData,
 ): Promise<ExpenseFormState> {
-  if (!isUuid(tripId) || (expenseId !== null && !isUuid(expenseId))) {
+  if (!isRecordId(tripId) || (expenseId !== null && !isRecordId(expenseId))) {
     return { ...previous, error: { field: null, message: EXPENSE_COPY.not_found } };
   }
   const currency = await tripCurrency(tripId);
@@ -76,7 +76,7 @@ export async function deleteExpenseAction(
   tripId: string,
   expenseId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId) || !isUuid(expenseId)) {
+  if (!isRecordId(tripId) || !isRecordId(expenseId)) {
     return { error: EXPENSE_COPY.not_found };
   }
   const result = await deleteExpense(expenseId);
@@ -93,7 +93,7 @@ export async function recordPaymentAction(
   previous: PaymentFormState,
   formData: FormData,
 ): Promise<PaymentFormState> {
-  if (!isUuid(tripId)) {
+  if (!isRecordId(tripId)) {
     return {
       ...previous,
       error: { field: null, message: RECORD_PAYMENT_COPY.not_found },
@@ -128,7 +128,7 @@ export async function voidPaymentAction(
   tripId: string,
   settlementId: string,
 ): Promise<ConfirmState> {
-  if (!isUuid(tripId) || !isUuid(settlementId)) {
+  if (!isRecordId(tripId) || !isRecordId(settlementId)) {
     return { error: VOID_PAYMENT_COPY.not_found };
   }
   const result = await voidSettlement(settlementId);

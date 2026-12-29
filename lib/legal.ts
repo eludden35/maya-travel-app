@@ -6,13 +6,12 @@ import "server-only";
  * This constant is split out from `lib/tos.ts` deliberately: constants and
  * types here have a different change rate (a one-line bump per ToS
  * revision) and a different review surface (legal copy review) than the
- * Supabase-touching helpers in `lib/tos.ts`. Same shape as the
- * `lib/profiles.ts` / `lib/rate-limit.ts` split already in the repo.
+ * data-access helpers in `lib/tos.ts`.
  *
  * Bump this string when the wording on /legal/{terms,community-guidelines,
  * privacy} changes materially. The acceptance gate in
  * `app/onboarding/handle/actions.ts` checks against this constant, and
- * `lib/tos.ts#hasAcceptedCurrentTos(profileId)` returns false for any
+ * `lib/tos.ts#hasAcceptedCurrentTos()` returns false for any
  * signed-in user whose latest acceptance row predates a bump.
  *
  * In-app re-acceptance UX for existing users when this constant bumps is

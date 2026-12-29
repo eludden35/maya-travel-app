@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { expenseInputError, toExpense, type ExpenseInput } from "@/lib/expenses";
+import { equalShares } from "@/convex/money";
 import { splitEqual } from "@/lib/money";
 
-// The fixture in supabase/tests/database/011-expenses.test.sql, which runs it
-// through private.equal_shares(). The server computes equal splits and a form
-// previews them with splitEqual, so both must give these shares to the cent.
-const P = "0f000000-0000-4000-8000-000000000000";
-const Q = "0f000000-0000-4000-8000-000000000001";
-const R = "10000000-0000-4000-8000-000000000000";
-const S = "a0000000-0000-4000-8000-000000000000";
-const T = "f0000000-0000-4000-8000-000000000001";
+// The server computes equal splits (`equalShares` in convex/money.ts) and a
+// form previews them with splitEqual, so both must give these shares to the
+// cent; the test below runs the fixture through both.
+const P = "0f000000000040008000000000000000";
+const Q = "0f000000000040008000000000000001";
+const R = "10000000000040008000000000000000";
+const S = "a0000000000040008000000000000000";
+const T = "f0000000000040008000000000000001";
 
 const EQUAL_SPLIT_FIXTURE = [
   {
@@ -50,17 +51,17 @@ const EQUAL_SPLIT_FIXTURE = [
   },
 ];
 
-describe("splitEqual agrees with private.equal_shares", () => {
+describe("splitEqual agrees with the server's equalShares", () => {
   it.each(EQUAL_SPLIT_FIXTURE)("$name", ({ amount, memberIds, payerId, shares }) => {
-    const result = splitEqual(amount, memberIds, payerId);
-    expect(
-      Object.fromEntries(result.map((share) => [share.memberId, share.amount])),
-    ).toEqual(shares);
+    const toMap = (result: { memberId: string; amount: number }[]) =>
+      Object.fromEntries(result.map((share) => [share.memberId, share.amount]));
+    expect(toMap(splitEqual(amount, memberIds, payerId))).toEqual(shares);
+    expect(toMap(equalShares(amount, memberIds, payerId))).toEqual(shares);
   });
 });
 
-const ALICE = "11111111-1111-4111-8111-111111111111";
-const BOB = "22222222-2222-4222-8222-222222222222";
+const ALICE = "11111111111141118111111111111111";
+const BOB = "22222222222242228222222222222222";
 
 const equal = {
   payerId: ALICE,

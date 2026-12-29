@@ -1,25 +1,17 @@
-import type { NextRequest } from "next/server";
-
-import { updateSession } from "@/lib/supabase/middleware";
+import { convexAuthNextjsProxy } from "@/lib/convex/auth";
 
 /**
- * Next.js 16 renamed the `middleware.ts` file convention to `proxy.ts` and
- * the exported function from `middleware` to `proxy`. Same API, same
- * NextRequest/NextResponse semantics — just the name moved. See
- * https://nextjs.org/docs/messages/middleware-to-proxy.
- *
- * Inside `lib/supabase/middleware.ts` we keep the file name `middleware.ts`
- * because that matches the `@supabase/ssr` docs and is internal to our repo.
+ * Next.js 16's proxy (formerly middleware). Refreshes the Convex Auth
+ * access token before each page request and Server Action, so Server
+ * Components always see a current one (see lib/convex/auth.ts).
  */
-export async function proxy(request: NextRequest) {
-  return updateSession(request);
-}
+export const proxy = convexAuthNextjsProxy();
 
 export const config = {
-  // Run on every request EXCEPT static assets, image optimization output, the
-  // generated icons / manifest / robots.txt, and the Next.js internals. Auth
-  // cookies need refreshing on document requests and API requests only.
+  // Every request EXCEPT the /auth routes (they read and set the auth
+  // cookies themselves), static assets, image optimization output, the generated icons /
+  // manifest / robots.txt, and the Next.js internals.
   matcher: [
-    "/((?!_next/static|_next/image|icon|apple-icon|manifest.webmanifest|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!auth(?:/|$)|_next/static|_next/image|icon|apple-icon|manifest.webmanifest|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

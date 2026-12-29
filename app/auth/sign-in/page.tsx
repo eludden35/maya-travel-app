@@ -5,14 +5,13 @@ import { readInviteToken, readSignInEmail } from "@/lib/auth-flow";
 import { CodeForm, EmailForm } from "./sign-in-forms";
 
 /**
- * Two-step email sign-in: send a code, then enter it (or tap the emailed
- * link, which goes through /auth/confirm). The address between steps lives
- * in an httpOnly cookie, so the URL only ever carries `step` and an enum
- * `error` code — never the address and never free-form text.
+ * Two-step email sign-in: send a code, then enter it. The address between
+ * steps lives in an httpOnly cookie, so the URL only ever carries `step` and
+ * an enum `error` code — never the address and never free-form text.
  *
- * While an invite link is being followed (tripplanner-2o5.1), the code step
- * asks for the code rather than the emailed link: the invite lives in this
- * browser, and the link may open in another app's.
+ * The code works whichever device the email is read on; the session lands
+ * in this browser, where an invite being followed (tripplanner-2o5.1) also
+ * lives.
  */
 export default async function SignInPage({
   searchParams,
@@ -44,7 +43,7 @@ export default async function SignInPage({
                 <span className="font-mono text-ink">{maskEmail(email)}</span>.
                 {invitePending
                   ? " Enter it here to carry on with your invite."
-                  : " Enter it below, or tap the link in the email."}
+                  : " Enter it below."}
               </>
             ) : (
               "Enter your email and we’ll send you a sign-in code."
@@ -88,10 +87,6 @@ function errorMessageFor(code: string | undefined): string | null {
       return "That code didn’t work. Check the latest email, or send a new code.";
     case "code_expired":
       return "Your sign-in timed out. Enter your email again.";
-    case "link_invalid":
-      return "That sign-in link has expired or was already used. Request a new code.";
-    case "missing_code":
-      return "That sign-in link is incomplete. Request a new code.";
     default:
       return null;
   }

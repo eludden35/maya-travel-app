@@ -27,7 +27,7 @@ import {
   type TripInvite,
 } from "@/lib/trip-invites";
 import { getTripById, getTripMembers, type TripVisibility } from "@/lib/trips";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 // The trip name stays out of the title: link previews and shared screens
 // shouldn't carry it.
@@ -66,9 +66,9 @@ export default async function TripPage({
   searchParams: Promise<{ before?: string | string[] }>;
 }) {
   const { id } = await params;
-  const profile = await requireProfileFor(isUuid(id) ? `/trips/${id}` : "/");
+  const profile = await requireProfileFor(isRecordId(id) ? `/trips/${id}` : "/");
 
-  if (!isUuid(id)) {
+  if (!isRecordId(id)) {
     notFound();
   }
   const trip = await getTripById(id);
@@ -87,7 +87,7 @@ export default async function TripPage({
   const length = formatTripLength(trip.start_date, trip.end_date);
   // "Show older notes" pages by the oldest note shown so far.
   const { before } = await searchParams;
-  const notesBefore = typeof before === "string" && isUuid(before) ? before : null;
+  const notesBefore = typeof before === "string" && isRecordId(before) ? before : null;
 
   return (
     <main className="flex flex-1 flex-col items-center px-6 pt-6 pb-12 bg-paper text-ink">

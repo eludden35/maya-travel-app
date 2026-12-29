@@ -6,7 +6,7 @@
  * one currency per trip, as the database stores them. Nothing here does
  * floating-point arithmetic: splits use integer division and
  * remainders, and parsing and formatting work on digit strings. The module
- * is pure (no I/O, no Supabase), so a form, the Server Action behind it and
+ * is pure (no I/O, no backend calls), so a form, the Server Action behind it and
  * the expense RPCs' checks agree on every cent.
  *
  * Every money field is called `amount`. A bad argument (a fraction of a

@@ -16,7 +16,7 @@ Before declaring a TS/TSX change done, walk this list. It is the **gate**; deepe
 
 ## Secrets and trust boundaries
 
-- No `SUPABASE_SERVICE_ROLE_KEY` (or any server secret) reachable from a `"use client"` module or otherwise bundled into the browser.
+- No `CONVEX_DEPLOY_KEY`, `RESEND_API_KEY` (or any server secret), and no `lib/convex/*` import, reachable from a `"use client"` module or otherwise bundled into the browser.
 - No `NEXT_PUBLIC_*` (or equivalent) holding secret values.
 
 ## User-facing states

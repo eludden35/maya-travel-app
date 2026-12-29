@@ -1,6 +1,6 @@
 ---
 name: project-code-review
-description: Code-review lens for this repo — structured review across correctness, security (especially auth, payments, PII), maintainability, tests, and performance, with a clear output format and Bead linkage. Use before declaring a non-trivial change done, when reviewing a PR or diff, when the user asks for a code review, or when wrapping up a chunk and writing the Review section in tasks/todo.md. Pairs with the project-review-checklist-ts.mdc and project-review-checklist-sql.mdc rules.
+description: Code-review lens for this repo — structured review across correctness, security (especially auth, payments, PII), maintainability, tests, and performance, with a clear output format and Bead linkage. Use before declaring a non-trivial change done, when reviewing a PR or diff, when the user asks for a code review, or when wrapping up a chunk and writing the Review section in tasks/todo.md. Pairs with project-review-checklist-ts.mdc and convex-security.mdc.
 ---
 
 # Project code review
@@ -28,11 +28,11 @@ Walk the diff once for each lens below. For each finding, note **which file/line
 
 Pay extra attention here:
 
-- **Auth boundary.** Any code path that mutates user data must be scoped to the right user under RLS or guarded server-side. Never trust client-supplied IDs (`organizerId` in a request body) without re-deriving from `auth.uid()`.
-- **Service role.** `SUPABASE_SERVICE_ROLE_KEY` (and any other secret) lives only server-side. No `"use client"` import path leads to it.
+- **Auth boundary.** Every Convex function that reads private data or writes anything derives the caller from `currentUserId(ctx)` and checks membership/role itself (there is no RLS behind it). Never trust client-supplied IDs (`organizerId` in a request body) as identity.
+- **Secrets.** `CONVEX_DEPLOY_KEY`, the Resend key and any other secret live only server-side (Vercel/CI or the Convex deployment). No `"use client"` import path leads to them or to `lib/convex/*`.
 - **Payments.** Webhook handlers verify signatures, dedupe on idempotency keys, and never trust amounts from the client — server re-fetches from the provider.
 - **PII.** Don't log emails, full names, payment identifiers, or full webhook bodies. Redact or omit.
-- **Migrations.** RLS enabled in the same migration; policies tight; no `using (true)` on user data; FKs have an explicit `on delete` that matches intent.
+- **Schema changes.** New fields `v.optional(...)` first; every read path has an index; deletes that cascade are explicit in the mutation and tested; ids from clients go through `normalizeId`.
 
 ### 3. Maintainability
 
@@ -49,7 +49,7 @@ The bar scales with risk. CI (`.github/workflows/ci.yml`) runs all three runners
 |------|--------|-------------------|
 | **Money math, webhook handler** | Vitest (`pnpm test`) | Targeted tests **must** exist and pass. Arithmetic gets property-style tests: shares sum to the amount across many amounts × member counts. |
 | **Domain logic with branches** | Vitest (`pnpm test`) | Targeted tests for the branches. |
-| **RLS policy** | pgTAP via `supabase test db` (`supabase/tests/database/`) | Tests **must** read and write through each new or changed policy as anon and as two signed-in users. Money tables: non-members, followers and public-trip viewers get 0 rows. |
+| **Convex function** | `convex-test` (`pnpm test:convex`, `convex/*.test.ts`) | Tests **must** call each new or changed function as anonymous and as two signed-in users and cover every refusal status. Money reads: non-members, followers and public-trip viewers get nothing. |
 | **Auth flow, user flow** | Playwright (`pnpm test:e2e`, mobile viewport, `e2e/`) | A smoke test of the flow **must** exist and pass. |
 | **Pure UI restyle** | None required | Manual repro or screenshot in the PR description or the `tasks/todo.md` Review; add a Playwright check if a flow changes. |
 | **Trivial copy/typo** | None | Spot check. |

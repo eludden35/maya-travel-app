@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
-import { signInCodeFor } from "./support/mailpit";
+import { signInCodeFor } from "./support/convex";
 
 /** Sign in with an emailed code, starting from the email step. */
 async function signInWithCode(page: Page, email: string) {

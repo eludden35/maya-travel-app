@@ -1,5 +1,5 @@
 /**
- * Thrown by server-only read helpers when Supabase returns an error.
+ * Thrown by server-only read helpers when a Convex call fails.
  *
  * Read helpers used to log and return `null` / `[]`, which turned a broken
  * RLS policy into "you have no profile" and sent every signed-in user back to
@@ -8,7 +8,7 @@
  *
  * Write helpers keep returning result unions; this is for reads only. Next.js
  * replaces server error messages with a digest before anything reaches the
- * browser, so the Postgres message stays in server logs.
+ * browser, so the backend message stays in server logs.
  */
 export class DataAccessError extends Error {
   readonly code: string | undefined;

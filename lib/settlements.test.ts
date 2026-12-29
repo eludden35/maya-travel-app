@@ -7,9 +7,9 @@ import {
   toTripBalance,
 } from "@/lib/settlements";
 
-const A = "10000000-0000-4000-8000-000000000001";
-const B = "20000000-0000-4000-8000-000000000002";
-const C = "30000000-0000-4000-8000-000000000003";
+const A = "10000000000040008000000000000001";
+const B = "20000000000040008000000000000002";
+const C = "30000000000040008000000000000003";
 
 describe("settlementInputError", () => {
   it("accepts two members and a whole amount", () => {

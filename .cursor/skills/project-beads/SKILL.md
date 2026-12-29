@@ -39,7 +39,7 @@ Format issue titles as `<area>: <imperative phrase>`. Pick **one** primary area 
 - `mobile` — touch-first / responsive concerns
 - `ui` — screen, component, or visual work
 - `design` — creative direction, tokens, motion, type
-- `supabase` — schema, RLS, auth, types
+- `convex` — schema, functions, authorization, auth
 - `payments` — money flow, webhooks, idempotency
 - `payouts` — venue / organizer payout flow
 - `domain` — terminology, model changes
@@ -50,7 +50,7 @@ Format issue titles as `<area>: <imperative phrase>`. Pick **one** primary area 
 
 ```
 ui: organizer dashboard — "who hasn't paid" is the primary view at narrow widths
-supabase: add expenses table with RLS for trip members
+convex: add expenses table and members-only functions
 ```
 
 Use **labels** (`bd label`) for cross-cutting tags (`mvp`, `post-mvp`, `security`, `accessibility`).

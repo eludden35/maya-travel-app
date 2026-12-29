@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
+
+import { SUPPORTED_CURRENCIES } from "@/convex/lib/text";
 
 import {
   CURRENCIES,
@@ -172,28 +172,6 @@ function simplifyProblem(balances: readonly Balance[]): string | null {
   );
 }
 
-/**
- * The codes in the newest definition of `private.is_supported_currency()`
- * across the migrations: the list the database checks `trips.currency`
- * against.
- */
-function databaseCurrencies(): string[] {
-  const migrations = new URL("../supabase/migrations/", import.meta.url);
-  const definitions = readdirSync(migrations)
-    .filter((file) => file.endsWith(".sql"))
-    .sort()
-    .flatMap((file) => [
-      ...readFileSync(new URL(file, migrations), "utf8").matchAll(
-        /create\s+(?:or\s+replace\s+)?function\s+private\.is_supported_currency\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi,
-      ),
-    ]);
-  const body = definitions.at(-1)?.[1];
-  if (body === undefined) {
-    throw new Error("No migration defines private.is_supported_currency()");
-  }
-  return [...body.matchAll(/'([A-Z]{3})'/g)].map((match) => match[1]);
-}
-
 describe("CURRENCIES", () => {
   it("uses each currency's ISO 4217 minor-unit exponent", () => {
     expect(
@@ -206,9 +184,9 @@ describe("CURRENCIES", () => {
     ).toEqual({ USD: 2, CAD: 2, MXN: 2, EUR: 2, GBP: 2, AUD: 2 });
   });
 
-  it("holds the same codes the database accepts for trips.currency", () => {
+  it("holds the same codes the backend accepts for a trip's currency", () => {
     expect(Object.keys(CURRENCIES).sort()).toEqual(
-      databaseCurrencies().sort(),
+      [...SUPPORTED_CURRENCIES].sort(),
     );
   });
 });

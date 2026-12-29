@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { readDecisionNote, type ReportDecision } from "@/lib/post-fields";
 import { decideReport } from "@/lib/reports";
-import { isUuid } from "@/lib/uuid";
+import { isRecordId } from "@/lib/record-id";
 
 /**
  * Server Action for a moderator's decision on a report (Bead
@@ -21,7 +21,7 @@ export async function decideReportAction(
   formData: FormData,
 ): Promise<DecisionState> {
   const decision = formData.get("decision");
-  if (!isUuid(reportId)) {
+  if (!isRecordId(reportId)) {
     return { error: DECISION_COPY.not_found };
   }
   if (!isDecision(decision)) {
