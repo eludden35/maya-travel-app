@@ -53,7 +53,7 @@ export function MomentForm({
     ) : null;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-5">
+    <form action={formAction} noValidate className="flex flex-col gap-5 px-6 pt-5 pb-6">
       <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
         What&apos;s happening?
         <input
