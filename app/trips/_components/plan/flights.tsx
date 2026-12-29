@@ -34,6 +34,7 @@ function AirportPicker({ label, value, onChange }: { label: string; value: Picke
   const [text, setText] = useState(value?.label ?? "");
   const [found, setFound] = useState<AirportInfo[]>([]);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const asked = useRef("");
 
   useEffect(() => {
@@ -46,6 +47,7 @@ function AirportPicker({ label, value, onChange }: { label: string; value: Picke
         const rows = response.ok ? ((await response.json()) as AirportInfo[]) : [];
         if (asked.current !== query) return;
         setFound(rows);
+        setActive(0);
         setOpen(true);
       } catch {
         // Offline: the field keeps what was typed and the form says to pick from the list.
@@ -71,6 +73,7 @@ function AirportPicker({ label, value, onChange }: { label: string; value: Picke
         aria-expanded={open && found.length > 0}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
+        aria-activedescendant={open && found[active] ? `${id}-${found[active].code}` : undefined}
         autoComplete="off"
         placeholder="City or code"
         value={text}
@@ -79,9 +82,12 @@ function AirportPicker({ label, value, onChange }: { label: string; value: Picke
           if (value) onChange(null);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && open && found[0]) {
+          if (event.key === "Enter" && open && found[active]) {
             event.preventDefault();
-            pick(found[0]);
+            pick(found[active]);
+          } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && open && found.length > 0) {
+            event.preventDefault();
+            setActive((i) => (i + (event.key === "ArrowDown" ? 1 : found.length - 1)) % found.length);
           } else if (event.key === "Escape" && open) {
             event.stopPropagation();
             setOpen(false);
@@ -91,18 +97,25 @@ function AirportPicker({ label, value, onChange }: { label: string; value: Picke
         className={cx(FIELD, value && "font-medium")}
       />
       <ul id={`${id}-list`} role="listbox" aria-label={`${label} matches`} className={cx("absolute top-full right-0 left-0 z-10 mt-1 max-h-56 overflow-y-auto rounded-md border border-hairline bg-paper shadow-lg", !(open && found.length > 0) && "hidden")}>
-        {found.map((airport) => (
-          <li key={airport.code} role="option" aria-selected={value?.code === airport.code}>
-            <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(airport)} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-normal hover:bg-card">
-              <span className="w-10 shrink-0 font-mono font-medium text-ink">{airport.code}</span>
-              <span className="min-w-0 truncate text-body">
-                {airport.city || airport.name}
-                <span className="text-secondary">
-                  {" "}
-                  · {airport.name}, {airport.country}
-                </span>
+        {found.map((airport, i) => (
+          // Focus stays in the field; the arrow keys move through these.
+          <li
+            key={airport.code}
+            id={`${id}-${airport.code}`}
+            role="option"
+            aria-selected={i === active}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => pick(airport)}
+            className={cx("flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left text-sm font-normal hover:bg-card", i === active && "bg-card")}
+          >
+            <span className="w-10 shrink-0 font-mono font-medium text-ink">{airport.code}</span>
+            <span className="min-w-0 truncate text-body">
+              {airport.city || airport.name}
+              <span className="text-secondary">
+                {" "}
+                · {airport.name}, {airport.country}
               </span>
-            </button>
+            </span>
           </li>
         ))}
       </ul>

@@ -305,3 +305,24 @@ describe("things to do", () => {
     expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: villa, date: "2027-04-02" })).toBe("forbidden");
   });
 });
+
+describe("getting around", () => {
+  test("a ride has a mode, seats and a driver; locking it puts the leg on the itinerary", async () => {
+    const { t, ann, ben, dee, tripId } = await setUp();
+    const leg = (await as(t, ann).mutation(api.plan.createDecision, { tripId, kind: "transport", title: "Airport to the house", startDate: "2027-04-01" })).id!;
+    expect((await as(t, ben).mutation(api.plan.addOption, { decisionId: leg, title: "Van", mode: "rental", seats: 0 })).status).toBe("invalid_seats");
+    expect((await as(t, ben).mutation(api.plan.addOption, { decisionId: leg, title: "Van", mode: "rental", driverId: dee })).status).toBe("not_a_member");
+    const van = await option(t, ben, leg, "Rental van", { mode: "rental", seats: 2, driverId: ben, price: 30000 });
+    await option(t, ann, leg, "Train and bus", { mode: "transit" });
+    expect((await board(t, ann, tripId)).decisions[0].options[0]).toMatchObject({ mode: "rental", seats: 2, driver_id: ben });
+
+    expect(await as(t, ann).mutation(api.plan.lock, { decisionId: leg, optionId: van })).toBe("ok");
+    const moments = await t.run(async (ctx) => await ctx.db.query("tripMoments").collect());
+    expect(moments).toMatchObject([{ title: "Airport to the house: Rental van", date: "2027-04-01" }]);
+    // Nobody is forced into the van, and the cost follows who's riding.
+    expect(await as(t, ben).mutation(api.plan.setOut, { decisionId: leg, out: true, note: "Taking the train" })).toBe("ok");
+    expect(await as(t, ann).mutation(api.plan.splitCost, { decisionId: leg })).toBe("ok");
+    const shares = await t.run(async (ctx) => await ctx.db.query("expenseShares").collect());
+    expect(shares.map((s) => s.memberId).sort()).not.toContain(ben);
+  });
+});
