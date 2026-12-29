@@ -31,16 +31,16 @@ export type Idea = { title: string; note: string | null };
  * JSON list of short plain-text titles and notes gets through.
  */
 export function readIdeas(reply: string): Idea[] {
-  const start = reply.indexOf("[");
-  const end = reply.lastIndexOf("]");
-  if (start === -1 || end <= start) return [];
-  let rows: unknown;
-  try {
-    rows = JSON.parse(reply.slice(start, end + 1));
-  } catch {
-    return [];
+  // One object at a time, so words around the list, a code fence, or a list
+  // cut off before its closing bracket still give up the ideas that are whole.
+  const rows: unknown[] = [];
+  for (const chunk of reply.match(/\{[^{}]*\}/g) ?? []) {
+    try {
+      rows.push(JSON.parse(chunk));
+    } catch {
+      // Not an idea.
+    }
   }
-  if (!Array.isArray(rows)) return [];
   const ideas: Idea[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
@@ -97,21 +97,25 @@ export const suggest = action({
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model: MODEL, max_tokens: 900, messages: [{ role: "user", content: ideasPrompt(trip) }] }),
+        body: JSON.stringify({ model: MODEL, max_tokens: 2000, messages: [{ role: "user", content: ideasPrompt(trip) }] }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) {
         console.error("planIdeas.suggest: Anthropic answered", response.status);
         return fail("nothing_found");
       }
-      const body = (await response.json()) as { content?: { type: string; text?: string }[] };
+      const body = (await response.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
       reply = (body.content ?? []).map((part) => (part.type === "text" ? (part.text ?? "") : "")).join("");
     } catch (error) {
       console.error("planIdeas.suggest failed", error instanceof Error ? error.message : String(error));
       return fail("nothing_found");
     }
     const ideas = readIdeas(reply);
-    if (ideas.length === 0) return fail("nothing_found");
+    if (ideas.length === 0) {
+      // The reply is only ever suggested activities, so its start is safe to log.
+      console.error("planIdeas.suggest: no ideas in a reply of", reply.length, "characters:", reply.slice(0, 300));
+      return fail("nothing_found");
+    }
     const added: number = await ctx.runMutation(internal.planIdeas.save, { userId, tripId: trip.tripId, destination: trip.destination, ideas });
     return added > 0 ? { status: "ok", added } : fail("nothing_found");
   },

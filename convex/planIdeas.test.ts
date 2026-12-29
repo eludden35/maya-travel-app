@@ -40,6 +40,11 @@ describe("reading the model's reply", () => {
       { title: "Walk the Philosopher's Path", note: "Free, and best early." },
       { title: "Tea ceremony", note: null },
     ]);
+    // A code fence, chatter around it, or a list cut off mid-way still gives the whole ideas.
+    expect(readIdeas('```json\n[\n  {"title": "Tram 28", "note": "A rattling ride."},\n  {"title": "Pastéis de Belém", "note": "Warm cust')).toEqual([
+      { title: "Tram 28", note: "A rattling ride." },
+    ]);
+    expect(readIdeas('Here are [some] ideas: {"title": "Fado night", "note": null} and that\'s it')).toEqual([{ title: "Fado night", note: null }]);
     expect(readIdeas("no list here")).toEqual([]);
     expect(readIdeas("[not json]")).toEqual([]);
     expect(readIdeas(JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ title: `Idea ${i}` }))))).toHaveLength(6);
