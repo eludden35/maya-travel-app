@@ -24,6 +24,7 @@
   --color-paper: #faf7f2; /* app background */
   --color-ember: #d9531e; /* single confident accent — CTAs, brand moments */
   --color-ember-deep: #bf4515; /* ember under or as small text: 4.8:1 on paper */
+  --color-ember-ink: #a83a0f; /* ember as small text on card: 5.3:1 */
   --color-success: #3f7a4d; /* deep moss, not Slack-green */
   --color-warning: #c8862a; /* amber, not neon */
   --color-error: #b8362e; /* warm red, not pure red */

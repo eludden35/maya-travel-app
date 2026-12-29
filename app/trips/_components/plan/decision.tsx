@@ -117,7 +117,7 @@ function LockedTicket({ decision }: { decision: Decision }) {
   const each = chosen.price !== null ? Math.ceil(chosen.price / goingCount(board, decision)) : null;
   return (
     <motion.div layout className="receipt-edge relative flex flex-col gap-4 bg-card px-4 pt-4 pb-7 sm:px-5">
-      <span className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember-deep px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.2em] text-ember-deep uppercase">
+      <span className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember-ink px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.2em] text-ember-ink uppercase">
         Locked in
       </span>
       <div className="flex flex-col gap-1 pr-24">
@@ -188,7 +188,7 @@ function StatusChip({ decision }: { decision: Decision }) {
   const leading = decision.options.find((o) => o.id === decision.suggested_option_id);
   if (decision.status === "decided") {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success px-2.5 py-1 text-xs font-medium text-paper">
         <CheckIcon className="h-3 w-3" /> Decided
       </span>
     );

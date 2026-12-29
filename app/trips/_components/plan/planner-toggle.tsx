@@ -12,7 +12,7 @@ export function PlannerToggle({ tripId, userId, name, planner }: { tripId: strin
     <button
       type="button"
       aria-pressed={planner}
-      aria-label={planner ? `${name} is a planner. Take that back.` : `Make ${name} a planner`}
+      aria-label={planner ? `Planner: ${name}. Tap to take it back.` : `Make planner: ${name}`}
       disabled={pending}
       onClick={() => start(() => setPlannerAction(tripId, userId, !planner))}
       className={cx(

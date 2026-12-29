@@ -51,7 +51,7 @@ export function Area({
                 <PlusIcon className="h-4 w-4" /> {decisions.length === 0 ? add : "Another"}
               </>
             }
-            triggerAriaLabel={add}
+            triggerAriaLabel={decisions.length === 0 ? add : `Another: ${add.toLowerCase()}`}
             triggerClassName={ADD_BUTTON}
           >
             <DecisionForm kind={kind} />

@@ -43,21 +43,22 @@ export function AnswerBar({ option, kind }: { option: PlanOption; kind: Decision
             key={level}
             type="button"
             aria-pressed={mine === level}
-            aria-label={`${label}, ${count} ${count === 1 ? "person" : "people"}`}
+            aria-label={`${label} ${count} ${count === 1 ? "person" : "people"}`}
             onClick={() => answer(option.id, mine === level ? null : level)}
             whileTap={{ scale: 0.9 }}
             animate={mine === level ? { scale: [1, 1.14, 1] } : { scale: 1 }}
             transition={SPRING}
             className={cx(
-              "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 text-xs leading-tight font-medium",
+              "flex min-h-11 flex-col-reverse items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 text-xs leading-tight font-medium",
               mine === level ? on : "border-hairline bg-paper text-ink hover:border-ember/50",
             )}
           >
+            {/* Label first for screen readers; shown under the count. */}
+            <span>{label}</span>{" "}
             <span className="flex items-center gap-1">
               <Icon className="h-3.5 w-3.5" />
               <span className="tabular-nums">{count}</span>
             </span>
-            <span>{label}</span>
           </motion.button>
         );
       })}
@@ -241,7 +242,7 @@ export function OptionCard({ option, decision, index }: { option: PlanOption; de
             type="button"
             disabled={busy}
             whileTap={{ scale: 0.97 }}
-            aria-label={confirming === "lock" ? `Tap again to lock in ${option.title}` : `Lock this in: ${option.title}`}
+            aria-label={confirming === "lock" ? `Tap again to lock it in: ${option.title}` : `Lock this in: ${option.title}`}
             onClick={() => (confirming === "lock" ? void run("lock") : setConfirming("lock"))}
             onBlur={() => setConfirming((c) => (c === "lock" ? null : c))}
             className={cx(

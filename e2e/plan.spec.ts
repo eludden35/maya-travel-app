@@ -1,0 +1,79 @@
+import AxeBuilder from "@axe-core/playwright";
+import { devices, expect, test, type Page } from "@playwright/test";
+
+import { tripPath } from "./support/convex";
+import { signIn } from "./support/sign-in";
+
+// Seed data (convex/seed.ts): Alice organizes the Amalfi trip and Bob is in it.
+const AMALFI = tripPath("Amalfi coast reunion");
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** The Plan tab with real options on it, which the seed doesn't have. */
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.html.slice(0, 160)).join(" | ")}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+}
+
+async function addOption(page: Page, name: string, price: string) {
+  await page.getByRole("button", { name: "Add an option" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Name").fill(name);
+  await sheet.getByLabel(/Total price/).fill(price);
+  await sheet.getByRole("button", { name: "Add option" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+test("two people settle where to stay, and one does their own thing", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const aliceContext = await browser.newContext({ ...devices["Pixel 7"] });
+  const bobContext = await browser.newContext({ ...devices["Pixel 7"] });
+  try {
+    const alice = await aliceContext.newPage();
+    const bob = await bobContext.newPage();
+    await signIn(alice, "alice@example.com");
+    await signIn(bob, "bob@example.com");
+
+    // The organizer opens the question and adds two places.
+    await alice.goto(AMALFI);
+    await alice.getByRole("button", { name: /stay decision/ }).click();
+    const sheet = alice.getByRole("dialog");
+    await sheet.getByLabel("What are you deciding?").fill("Where we stay in Amalfi");
+    await sheet.getByRole("button", { name: "Open the decision" }).click();
+    await expect(sheet).toBeHidden();
+    await addOption(alice, "Villa Lemoni", "4200");
+    await addOption(alice, "Hotel Marina", "5100");
+
+    // A member can't lock, but can answer; the organizer sees it without reloading.
+    await bob.goto(AMALFI);
+    await expect(bob.getByRole("heading", { name: "Villa Lemoni" })).toBeVisible();
+    await expect(bob.getByRole("button", { name: /Lock this in/ })).toHaveCount(0);
+    await bob.getByRole("button", { name: /^Love it/ }).first().click();
+    await alice.getByRole("button", { name: /^Love it/ }).first().click();
+    await expect(alice.getByText("Leading").first()).toBeVisible({ timeout: 10_000 });
+    await expectAccessible(alice);
+
+    // Locking takes two taps, and reaches the other person.
+    await alice.getByRole("button", { name: "Lock this in: Villa Lemoni" }).click();
+    await alice.getByRole("button", { name: "Tap again to lock it in: Villa Lemoni" }).click();
+    await expect(alice.getByText("2 going with the plan")).toBeVisible({ timeout: 10_000 });
+    await expect(bob.getByText("2 going with the plan")).toBeVisible({ timeout: 10_000 });
+
+    // Nobody is forced: Bob steps out, and the cost is split without him.
+    await bob.getByRole("radio", { name: "Doing my own thing" }).click();
+    await expect(alice.getByText(/Bob Okafor is doing their own thing/)).toBeVisible({ timeout: 10_000 });
+    await alice.getByRole("button", { name: "I paid, split it" }).click();
+    await alice.getByRole("button", { name: /Tap again to add the expense/ }).click();
+    await expect(alice.getByText(/The cost is split/)).toBeVisible();
+    await expectAccessible(alice);
+    await expectAccessible(bob);
+
+    // The stay is on the itinerary.
+    await alice.goto(`${AMALFI}?tab=itinerary`);
+    await expect(alice.getByText("Stay: Villa Lemoni").first()).toBeVisible();
+  } finally {
+    await aliceContext.close();
+    await bobContext.close();
+  }
+});
