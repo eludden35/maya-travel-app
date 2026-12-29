@@ -82,7 +82,7 @@ function ComposerFields({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 px-5 rounded-md bg-ember text-ink font-medium hover:opacity-90 disabled:opacity-60"
+          className="h-11 px-5 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90 disabled:opacity-60"
         >
           {pending ? "Pinning…" : "Pin to trip"}
         </button>

@@ -7,14 +7,14 @@
 - [x] Phase 3: reactions and comments.
 - [x] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
 - [x] Phase 5: Explore with a real interactive map, search, and asking to join a public trip.
-- [ ] Phase 6: account deletion, data export, a global sign-in email cap, accessibility pass, full UAT.
+- [x] Phase 6: account deletion, data export, a daily sign-in email cap, accessibility pass.
+- [ ] Founder review, then merge PRs in order.
 
-Departures from the v0 design in phase 1:
+Departures from the v0 design:
 
 - Trips keep their id in the address. A readable one would put private trip names in links and make unlisted trips guessable.
 - "Pay my share" records a payment; it isn't a card checkout. Jettison doesn't move money.
 - The Itinerary tab arrived in phase 2 (`tripMoments`), because the MVP is the whole design.
-- Explore, search, alerts and messages stay out of navigation until their phases ship.
 
 ---
 
@@ -53,5 +53,5 @@ Not yet proven, because no Convex deployment was reachable from the build sandbo
 - [ ] First `npx convex dev`, commit regenerated `convex/_generated`, run `seed:run`, sign in end to end, then `pnpm test:e2e`.
 - [ ] Create the CI dev deployment: `CONVEX_DEPLOY_KEY_CI` secret + `CONVEX_URL_CI` variable.
 - [ ] UAT: Vercel build command `npx convex deploy --cmd 'pnpm build'`, `CONVEX_DEPLOY_KEY`, Resend domain + env vars, allow-list testers; pause the Supabase project.
-- [ ] A global cap on sign-in emails (today: 5 per address per 15 minutes, nothing across addresses).
+- [x] A global cap on sign-in emails (ADR 0007).
 - [ ] Privacy page subprocessors changed (Convex, Resend): founder to review the copy and decide whether it needs a ToS version bump.

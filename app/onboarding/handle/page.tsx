@@ -97,7 +97,7 @@ export default async function OnboardingHandlePage({
           aria-label="Handle preview"
           className="flex flex-col items-center gap-1"
         >
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
             You&apos;ll be
           </p>
           <p

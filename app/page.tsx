@@ -89,7 +89,7 @@ export default async function Home({
           </div>
           <Link
             href="/trips/new"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember px-5 text-sm font-medium text-paper hover:bg-ember/90"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember-deep px-5 text-sm font-medium text-paper hover:bg-ember-deep/90"
           >
             <PlusIcon className="h-4 w-4" />
             Plan a trip
@@ -145,7 +145,7 @@ function NextTrip({ trip }: { trip: TripCard }) {
       <TripStamp trip={trip} className="shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-secondary">Next up</span>
-        <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember sm:text-xl">
+        <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember-deep sm:text-xl">
           {trip.name}
         </span>
         <span className="block truncate text-sm text-secondary">
@@ -171,7 +171,7 @@ function PeopleToFollow({ people }: { people: DiscoverableProfile[] }) {
               <Link href={`/profile/${person.handle}`} className="group flex min-w-0 flex-1 items-center gap-3">
                 <Avatar id={person.id} name={person.display_name} src={person.avatar_url} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember">
+                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember-deep">
                     {person.display_name}
                   </span>
                   <span className="block truncate text-xs text-secondary">@{person.handle}</span>
@@ -210,7 +210,7 @@ function Welcome() {
         </header>
         <Link
           href="/auth/sign-in"
-          className="flex h-12 w-full max-w-xs items-center justify-center rounded-md bg-ember font-medium text-paper hover:bg-ember/90"
+          className="flex h-12 w-full max-w-xs items-center justify-center rounded-md bg-ember-deep font-medium text-paper hover:bg-ember-deep/90"
         >
           Sign in
         </Link>

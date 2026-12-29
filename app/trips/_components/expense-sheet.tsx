@@ -54,7 +54,7 @@ const LABEL = "text-sm font-medium text-ink";
 
 /** The wide ember button that ends a money form, and where it sits. */
 export const BIG_ACTION =
-  "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-ember px-5 py-3 font-display text-lg text-paper shadow-[0_8px_24px_-8px_rgb(217_83_30/0.55)] transition-colors hover:bg-ember/90 disabled:opacity-60";
+  "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-ember-deep px-5 py-3 font-display text-lg text-paper shadow-[0_8px_24px_-8px_rgb(217_83_30/0.55)] transition-colors hover:bg-ember-deep/90 disabled:opacity-60";
 export const PAGE_ACTIONS =
   "sticky bottom-(--tab-bar) z-10 -mx-4 flex flex-col gap-3 bg-paper/95 px-4 py-3 backdrop-blur-sm lg:static lg:mx-0 lg:bg-transparent lg:p-0";
 export const SHEET_ACTIONS =
@@ -394,7 +394,7 @@ export function ExpenseForm({
                             aria-hidden="true"
                             className={cx(
                               "absolute -right-1 -bottom-1 inline-flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-paper",
-                              on ? "bg-ember text-paper" : "bg-card text-secondary",
+                              on ? "bg-ember-deep text-paper" : "bg-card text-secondary",
                             )}
                           >
                             {on ? <CheckIcon className="h-3 w-3" /> : <PlusIcon className="h-3 w-3" />}

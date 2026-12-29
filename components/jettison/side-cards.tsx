@@ -42,7 +42,7 @@ export function ProfileSummary({
       <Link href={`/profile/${profile.handle}`} className="group flex items-center gap-3">
         <Avatar id={profile.id} name={profile.display_name} src={profile.avatar_url} size="lg" />
         <span className="min-w-0">
-          <span className="block truncate font-medium text-ink group-hover:text-ember">
+          <span className="block truncate font-medium text-ink group-hover:text-ember-deep">
             {profile.display_name}
           </span>
           <span className="block truncate text-xs text-secondary">@{profile.handle}</span>
@@ -97,7 +97,7 @@ export function UpcomingTrips({ trips }: { trips: TripCard[] }) {
                   <TripCover tripId={trip.id} src={trip.cover_url} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember">
+                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember-deep">
                     {trip.name}
                   </span>
                   <span className="block truncate text-xs text-secondary">
@@ -111,7 +111,7 @@ export function UpcomingTrips({ trips }: { trips: TripCard[] }) {
       )}
       <Link
         href="/trips"
-        className="inline-flex min-h-11 items-center text-sm text-ink underline decoration-ember underline-offset-4 hover:text-ember"
+        className="inline-flex min-h-11 items-center text-sm text-ink underline decoration-ember underline-offset-4 hover:text-ember-deep"
       >
         View all trips
       </Link>

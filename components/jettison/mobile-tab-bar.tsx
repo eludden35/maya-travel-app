@@ -26,7 +26,7 @@ export function MobileTabBar({ handle }: { handle: string }) {
         <Tab item={explore} current={explore.isCurrent(pathname)} />
         <li>
           <CreateButton className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium text-secondary">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ember text-paper shadow-[0_6px_14px_-6px_rgb(217_83_30/0.55)]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ember-deep text-paper shadow-[0_6px_14px_-6px_rgb(217_83_30/0.55)]">
               <PlusIcon className="h-5 w-5" />
             </span>
             Create

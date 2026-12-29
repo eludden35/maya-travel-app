@@ -140,7 +140,7 @@ export default async function PayPage({
                       <li key={p.to}>
                         <Link
                           href={`/trips/${trip.id}/pay?to=${p.to}`}
-                          className="flex min-h-12 items-center justify-between gap-3 text-sm text-ink hover:text-ember"
+                          className="flex min-h-12 items-center justify-between gap-3 text-sm text-ink hover:text-ember-deep"
                         >
                           <span className="wrap-anywhere">{ledgerName(people(p.to))}</span>
                           <span className="font-mono tabular-nums">

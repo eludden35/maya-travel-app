@@ -56,7 +56,7 @@ const label = (name: string, count: number) => (count > 0 ? `${name}, ${count} u
 function Count({ value }: { value: number }) {
   if (value === 0) return null;
   return (
-    <span className="absolute top-1 right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1 text-xs font-medium text-paper">
+    <span className="absolute top-1 right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-deep px-1 text-xs font-medium text-paper">
       {value > 9 ? "9+" : value}
     </span>
   );

@@ -83,7 +83,7 @@ export function HandleForm({
             className="flex-1 h-12 pr-3 bg-transparent text-ink font-mono outline-none"
           />
         </div>
-        <span id="handle-hint" className="text-xs text-muted">
+        <span id="handle-hint" className="text-xs text-secondary">
           3–30 characters. Lowercase letters, numbers, underscores.
         </span>
         {errorField === "handle" && error ? (
@@ -178,7 +178,7 @@ export function HandleForm({
             .
           </span>
         </label>
-        <span id="tos-hint" className="text-xs text-muted pl-9">
+        <span id="tos-hint" className="text-xs text-secondary pl-9">
           These are template documents, not lawyer-reviewed at MVP.
         </span>
       </fieldset>
@@ -186,7 +186,7 @@ export function HandleForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-ember text-ink font-medium disabled:opacity-60"
+        className="h-12 rounded-md bg-ember-deep text-paper font-medium disabled:opacity-60"
       >
         {pending ? "Mailing it..." : "Mail it"}
       </button>

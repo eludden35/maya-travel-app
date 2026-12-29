@@ -81,7 +81,7 @@ export function TripStamp({
     <span
       aria-hidden="true"
       className={cx(
-        "inline-flex flex-col rounded-sm bg-paper/95 px-2 py-1.5 text-center font-display text-[10px] leading-[1.05] tracking-wider text-ember ring-1 ring-hairline",
+        "inline-flex flex-col rounded-sm bg-paper/95 px-2 py-1.5 text-center font-display text-[10px] leading-[1.05] tracking-wider text-ember-deep ring-1 ring-hairline",
         className,
       )}
     >

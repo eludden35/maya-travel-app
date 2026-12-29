@@ -104,7 +104,7 @@ export function ProfileForm({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-ember font-medium text-paper hover:bg-ember/90 disabled:opacity-60"
+        className="h-12 rounded-md bg-ember-deep font-medium text-paper hover:bg-ember-deep/90 disabled:opacity-60"
       >
         {pending ? "Saving…" : "Save profile"}
       </button>

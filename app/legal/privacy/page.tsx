@@ -5,6 +5,7 @@
 // on purpose. See `.cursor/plans/s3a17_legal_pages.plan.md`.
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const LAST_UPDATED = "2026-12-19";
@@ -55,6 +56,11 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong className="font-medium text-ink">Your avatar.</strong>{" "}
               Stored only after EXIF GPS metadata is stripped on upload.
+            </li>
+            <li>
+              <strong className="font-medium text-ink">Messages.</strong>{" "}
+              What you write to other people. Only the two of you can read
+              it, unless one of you reports a message.
             </li>
             <li>
               <strong className="font-medium text-ink">Trip data.</strong>{" "}
@@ -153,7 +159,7 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="font-medium text-ink">Resend</strong> —
-              sign-in code emails, and notification emails later.
+              sign-in code emails.
             </li>
             <li>
               <strong className="font-medium text-ink">OpenStreetMap</strong> —
@@ -175,17 +181,14 @@ export default function PrivacyPolicyPage() {
 
         <Section number="06" heading="Your rights">
           <p>
-            You can export your data and delete your account from{" "}
-            <span className="font-mono text-xs text-ink">Settings → Account</span>.
-            Deleting your account removes your profile, posts, and follow
-            edges; expense rows on shared trips remain in the trip ledger so
-            the other members&rsquo; balances stay correct, but they are
-            anonymized to your former handle.
-          </p>
-          <p className="text-secondary text-sm">
-            Export and self-serve deletion are placeholder until the
-            settings surface ships; in the meantime, write to the privacy
-            inbox below.
+            You can download your data and delete your account from{" "}
+            <Link href="/settings/account" className="text-ink underline underline-offset-4">
+              Account
+            </Link>
+            . Deleting removes your profile, photos, posts, comments, messages
+            and follows. Expenses and payments on shared trips stay in the
+            trip&rsquo;s ledger, without your name, so the other
+            members&rsquo; balances stay correct. Reports stay too, unnamed.
           </p>
         </Section>
 
@@ -238,7 +241,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
         Section {number}
       </p>
       <h2 className="font-display text-xl sm:text-2xl leading-snug">

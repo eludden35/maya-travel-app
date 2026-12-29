@@ -100,7 +100,7 @@ export default async function ExplorePage({
               action={
                 <Link
                   href="/trips/new"
-                  className="inline-flex min-h-11 items-center rounded-md bg-ember px-4 text-sm font-medium text-paper hover:bg-ember/90"
+                  className="inline-flex min-h-11 items-center rounded-md bg-ember-deep px-4 text-sm font-medium text-paper hover:bg-ember-deep/90"
                 >
                   Plan one
                 </Link>
