@@ -123,6 +123,25 @@ describe("onboarding", () => {
     expect(await onboard(t, user)).toBe("invite_required");
   });
 
+  test("ONBOARDING_ALLOWLIST: listed addresses and domains onboard, others do not", async () => {
+    const before = process.env.ONBOARDING_ALLOWLIST;
+    process.env.ONBOARDING_ALLOWLIST = " Lonzo@Example.com , @friends.test ,";
+    try {
+      const t = newTest();
+      const listed = await newUser(t, "lonzo@example.com");
+      const byDomain = await newUser(t, "sam@friends.test");
+      const other = await newUser(t, "pat@example.com");
+      expect(await as(t, listed).query(api.profiles.canCompleteOnboarding, {})).toBe(true);
+      expect(await as(t, byDomain).query(api.profiles.canCompleteOnboarding, {})).toBe(true);
+      expect(await as(t, other).query(api.profiles.canCompleteOnboarding, {})).toBe(false);
+      expect(await onboard(t, listed)).toBe("ok");
+      expect(await onboard(t, other)).toBe("invite_required");
+    } finally {
+      if (before === undefined) delete process.env.ONBOARDING_ALLOWLIST;
+      else process.env.ONBOARDING_ALLOWLIST = before;
+    }
+  });
+
   test("an allow-listed address onboards: profile and terms in one step", async () => {
     const t = newTest();
     await allowlist(t, "@example.com");

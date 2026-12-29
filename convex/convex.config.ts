@@ -25,6 +25,10 @@ const app = defineApp({
     // Resend's own sandbox: only delivers to addresses Resend approves.
     // Set RESEND_TEST_MODE=false once the sending domain is verified.
     RESEND_TEST_MODE: v.optional(v.string()),
+    // Extra onboarding allowlist entries, comma separated: full addresses
+    // ("pat@example.com") or whole domains ("@example.com"). Read alongside
+    // the onboardingAllowlist table, so access can change from the dashboard.
+    ONBOARDING_ALLOWLIST: v.optional(v.string()),
     // Enables convex/testing.ts (e2e hooks). Local and CI deployments only.
     E2E_TESTING: v.optional(v.string()),
   },

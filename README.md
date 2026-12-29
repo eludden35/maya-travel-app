@@ -74,6 +74,8 @@ npx convex run admin:allowlistAdd '{"entry":"tester@example.org"}'   # or "@doma
 npx convex run admin:setModerator '{"handle":"founder","isModerator":true}'
 ```
 
+The allow-list can also be set without a command: the `ONBOARDING_ALLOWLIST` environment variable on a Convex deployment takes comma-separated addresses or `@domain` entries. Set it under the project's Default Environment Variables to cover production and every preview.
+
 The UAT test plan is in [`docs/uat/uat-1-test-plan.md`](docs/uat/uat-1-test-plan.md).
 
 ## Where to look first

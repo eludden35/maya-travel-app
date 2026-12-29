@@ -1,5 +1,5 @@
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -209,10 +209,22 @@ export async function joinTripByInvite(
   return true;
 }
 
-/** `private.email_is_allowlisted`. */
+/** Entries from the ONBOARDING_ALLOWLIST env var (comma separated). */
+export function envAllowlist(raw: string | undefined = env.ONBOARDING_ALLOWLIST): Set<string> {
+  return new Set(
+    (raw ?? "")
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+  );
+}
+
+/** `private.email_is_allowlisted`, plus the ONBOARDING_ALLOWLIST env var. */
 export async function emailIsAllowlisted(ctx: Ctx, email: string | undefined): Promise<boolean> {
-  const address = (email ?? "").toLowerCase();
+  const address = (email ?? "").trim().toLowerCase();
   const domain = address.includes("@") ? `@${address.split("@")[1]}` : null;
+  const fromEnv = envAllowlist();
+  if (address && (fromEnv.has(address) || (domain !== null && fromEnv.has(domain)))) return true;
   for (const entry of ["*", address, domain]) {
     if (!entry) continue;
     const hit = await ctx.db
