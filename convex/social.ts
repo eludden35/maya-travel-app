@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
+import { notify } from "./lib/notify";
 import { countFollows } from "./lib/follows";
 import { blockedEitherWay, normalizeId } from "./lib/trips";
 
@@ -42,6 +43,7 @@ export const follow = mutation({
       .unique();
     if (existing !== null) return "already_following";
     await ctx.db.insert("follows", { followerId: userId, followeeId });
+    await notify(ctx, { userId: followeeId, kind: "follow", actorId: userId });
     return "ok";
   },
 });

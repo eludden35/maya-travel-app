@@ -16,6 +16,7 @@ import {
   type SheetMember,
 } from "@/app/trips/_components/expense-sheet";
 import { PaymentSheet } from "@/app/trips/_components/payment-sheet";
+import { RemindButton } from "@/app/trips/_components/remind-button";
 import { ScrollToHash } from "@/app/trips/_components/scroll-to-hash";
 import { Avatar } from "@/components/jettison/avatar";
 import {
@@ -386,7 +387,7 @@ function SettleUp({
   record: Parameters<typeof PaymentSheet>[0]["action"];
   hasExpenses: boolean;
 }) {
-  const { currency, viewerId, people, others } = context;
+  const { tripId, currency, viewerId, people, others } = context;
 
   if (payments.length === 0) {
     return (
@@ -446,6 +447,9 @@ function SettleUp({
                 <p className="text-sm text-secondary">
                   One of them has left the trip, so this can&apos;t be marked here.
                 </p>
+              ) : null}
+              {payment.canMark && payment.to === viewerId ? (
+                <RemindButton tripId={tripId} profileId={payment.from} name={from.name} />
               ) : null}
             </li>
           );

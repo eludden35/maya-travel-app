@@ -5,7 +5,7 @@
 - [x] Phase 1: app shell, home, trips, trip page, add expense, pay, profile, moderation, in the v0 design.
 - [x] Phase 2: photo posts, trip covers, avatars, feed, itinerary, trip visibility. Photos show at once and are reviewed when reported (founder decision).
 - [x] Phase 3: reactions and comments.
-- [ ] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
+- [x] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
 - [ ] Phase 5: Explore with a real interactive map, and search. Needs a map provider.
 - [ ] Phase 6: account deletion, data export, a global sign-in email cap, accessibility pass, full UAT.
 

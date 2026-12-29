@@ -11,8 +11,8 @@ import type { ProfileRow } from "@/lib/profiles";
  * and an optional right column on wide screens, a top bar everywhere, and a
  * bottom tab bar on phones and tablets.
  *
- * Navigation lists only screens that exist. Explore, alerts, messages and
- * search join it as their phases ship (the MVP build plan).
+ * Navigation lists only screens that exist. Explore and search join it in
+ * phase 5 (the MVP build plan).
  */
 export function AppShell({
   profile,

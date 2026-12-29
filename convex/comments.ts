@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
 import { imageUrl } from "./lib/media";
+import { notify } from "./lib/notify";
 import { blockedPeople } from "./lib/people";
 import { canSeePost } from "./lib/posts";
 import { consumeRateLimit } from "./lib/rateLimit";
@@ -107,6 +108,7 @@ export const add = mutation({
     if ((await consumeRateLimit(ctx, userId, "comment")) > 0) return "rate_limited";
     await ctx.db.insert("comments", { postId: post._id, authorId: userId, body });
     await countComment(ctx, post._id, 1);
+    await notify(ctx, { userId: post.authorId, kind: "comment", actorId: userId, postId: post._id });
     return "ok";
   },
 });
@@ -182,9 +184,14 @@ export const react = mutation({
       // Taking one back always works, even on a post that's out of reach now.
       await ctx.db.delete(existing!._id);
     } else {
-      if ((await openPost(ctx, args.postId, userId)) === null) return "not_found";
+      const post = await openPost(ctx, args.postId, userId);
+      if (post === null) return "not_found";
       if ((await consumeRateLimit(ctx, userId, "reaction")) > 0) return "rate_limited";
       await ctx.db.insert("reactions", { postId, userId, kind });
+      // Saving is private: it's a bookmark, not applause.
+      if (kind !== "save") {
+        await notify(ctx, { userId: post.authorId, kind: "reaction", actorId: userId, postId });
+      }
     }
     const post = (await ctx.db.get(postId))!;
     const counts = post.reactions ?? { join: 0, save: 0, wow: 0 };

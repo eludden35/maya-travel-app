@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId } from "./lib/auth";
+import { notify } from "./lib/notify";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { charLength, hasControlChars, isAmount, trimLine } from "./lib/text";
 import {
@@ -207,6 +208,9 @@ export const createExpense = mutation({
       updatedAt: Date.now(),
     });
     await writeShares(ctx, expenseId, tripId, people.payerId, args, people.memberIds);
+    for (const personId of new Set([people.payerId, ...people.memberIds])) {
+      await notify(ctx, { userId: personId, kind: "expense_added", actorId: userId, tripId });
+    }
     return { status: "ok", expenseId };
   },
 });
@@ -389,7 +393,45 @@ export const recordSettlement = mutation({
       amount: args.amount,
       createdBy: userId,
     });
+    await notify(ctx, {
+      userId: userId === fromId ? toId : fromId,
+      kind: "payment_recorded",
+      actorId: userId,
+      tripId,
+    });
     return { status: "ok", settlementId };
+  },
+});
+
+const REMIND_EVERY_MS = 24 * 3600 * 1000;
+
+/**
+ * Nudge someone who owes on this trip. Only a member who is owed can, once a
+ * day per person. No amount leaves the money tab.
+ */
+export const remind = mutation({
+  args: { tripId: v.string(), profileId: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    if (userId === null) return "unauthorized";
+    const tripId = normalizeId(ctx, "trips", args.tripId);
+    if (tripId === null || !(await isTripMember(ctx, tripId, userId))) return "not_found";
+    const debtorId = normalizeId(ctx, "users", args.profileId);
+    if (debtorId === null || !(await isTripMember(ctx, tripId, debtorId))) return "not_a_member";
+    const nets = await tripNets(ctx, tripId);
+    if ((nets.get(userId) ?? 0) <= 0 || (nets.get(debtorId) ?? 0) >= 0) return "nothing_owed";
+    const last = await ctx.db
+      .query("notifications")
+      .withIndex("by_user_fold", (q) =>
+        q.eq("userId", debtorId).eq("foldKey", `payment_reminder|${tripId}|${userId}`),
+      )
+      .order("desc")
+      .first();
+    if (last !== null && last.updatedAt > Date.now() - REMIND_EVERY_MS) return "already_reminded";
+    if ((await consumeRateLimit(ctx, userId, "settlement_write")) > 0) return "rate_limited";
+    await notify(ctx, { userId: debtorId, kind: "payment_reminder", actorId: userId, tripId });
+    return "ok";
   },
 });
 

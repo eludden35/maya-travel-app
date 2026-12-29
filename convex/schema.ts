@@ -40,6 +40,7 @@ export const reportStatus = v.union(
 export const reportTarget = v.union(
   v.literal("trip_post"),
   v.literal("comment"),
+  v.literal("message"),
   v.literal("profile"),
   v.literal("trip"),
 );
@@ -50,6 +51,22 @@ export const postAudience = v.union(
   v.literal("public"),
 );
 export const imageUse = v.union(v.literal("avatar"), v.literal("cover"), v.literal("post"));
+
+export const notificationCategory = v.union(
+  v.literal("social"),
+  v.literal("trips"),
+  v.literal("money"),
+);
+export const notificationKind = v.union(
+  v.literal("follow"),
+  v.literal("reaction"),
+  v.literal("comment"),
+  v.literal("taken_down"),
+  v.literal("trip_join"),
+  v.literal("expense_added"),
+  v.literal("payment_recorded"),
+  v.literal("payment_reminder"),
+);
 
 export default defineSchema({
   /** One row per signed-in person. `email` is the verified sign-in address. */
@@ -248,6 +265,52 @@ export default defineSchema({
   })
     .index("by_post_user", ["postId", "userId", "kind"])
     .index("by_user_kind", ["userId", "kind"]),
+
+  /** In-app alerts (convex/lib/notify.ts). Never holds an amount. */
+  notifications: defineTable({
+    userId: v.id("users"),
+    kind: notificationKind,
+    category: notificationCategory,
+    /** Who did it, latest first. Empty when it was the moderators. */
+    actorIds: v.array(v.id("users")),
+    count: v.number(),
+    postId: v.optional(v.id("tripPosts")),
+    tripId: v.optional(v.id("trips")),
+    /** Unread alerts with the same key are one line. */
+    foldKey: v.string(),
+    read: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId", "updatedAt"])
+    .index("by_user_category", ["userId", "category", "updatedAt"])
+    .index("by_user_read", ["userId", "read", "updatedAt"])
+    .index("by_user_fold", ["userId", "foldKey", "updatedAt"])
+    .index("by_updated", ["updatedAt"]),
+
+  /** Direct messages (ADR 0005). `pair` is both user ids, sorted. */
+  conversations: defineTable({ pair: v.string() }).index("by_pair", ["pair"]),
+
+  /** One person's side of a conversation: two rows each. */
+  conversationMembers: defineTable({
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+    otherId: v.id("users"),
+    unread: v.number(),
+    latestAt: v.number(),
+  })
+    .index("by_conversation_user", ["conversationId", "userId"])
+    .index("by_user_latest", ["userId", "latestAt"])
+    .index("by_user_unread", ["userId", "unread"]),
+
+  messages: defineTable({
+    conversationId: v.id("conversations"),
+    senderId: v.id("users"),
+    body: v.string(),
+    /** What it's about: a trip both people are on. */
+    tripId: v.optional(v.id("trips")),
+    takenDownAt: v.optional(v.number()),
+    takenDownBy: v.optional(v.id("users")),
+  }).index("by_conversation", ["conversationId"]),
 
   /**
    * One report per reporter per target. `reportedText` keeps what was

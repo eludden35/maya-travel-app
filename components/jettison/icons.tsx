@@ -181,3 +181,17 @@ export const CommentIcon = (p: IconProps) => (
     <path d="M4 5h16v11H8l-4 4z" />
   </Glyph>
 );
+
+export const MailIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </Glyph>
+);
+
+/** The pennant: something happened. */
+export const AlertsIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M5 3v18M5 4h12.5l-3 3.5 3 3.5H5" />
+  </Glyph>
+);

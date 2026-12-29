@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AccountMenu } from "@/components/jettison/account-menu";
+import { UnreadBadges } from "@/components/jettison/unread-badges";
 import type { ProfileRow } from "@/lib/profiles";
 
 export function TopBar({ profile }: { profile: ProfileRow }) {
@@ -12,6 +13,8 @@ export function TopBar({ profile }: { profile: ProfileRow }) {
       >
         Jettison
       </Link>
+      <div className="flex items-center gap-1 sm:gap-2">
+      <UnreadBadges />
       <AccountMenu
         id={profile.id}
         name={profile.display_name}
@@ -19,6 +22,7 @@ export function TopBar({ profile }: { profile: ProfileRow }) {
         handle={profile.handle}
         isModerator={profile.is_moderator}
       />
+      </div>
     </header>
   );
 }
