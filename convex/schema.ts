@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { placeArea, placeKind } from "./lib/places";
+
 /**
  * Jettison's data model, ported from the Supabase migrations (see
  * docs/adr/0003-convex-backend.md). Every read and write goes through a
@@ -168,14 +170,16 @@ export default defineSchema({
     endDate: v.optional(v.string()),
     visibility: tripVisibility,
     currency: v.string(),
-    /** Where to, as the organizer writes it: "Lisbon, Portugal". */
+    /** Where to: the label of the place they picked, or (older trips) what they typed. */
     destination: v.optional(v.string()),
     /** Up to three of `TRIP_VIBES` (convex/lib/text.ts). */
     vibes: v.optional(v.array(v.string())),
     /** The words on the trip's postage stamp; derived when unset. */
     stamp: v.optional(v.string()),
     coverImageId: v.optional(v.id("images")),
-    /** Where the destination is, looked up after it's saved (convex/places.ts). */
+    /** The place they picked. Unset: not decided, or an older trip's typed destination. */
+    place: v.optional(v.object({ id: v.id("geoPlaces"), kind: placeKind, area: v.optional(placeArea) })),
+    /** Where that is. An older trip's is a best guess at what was typed. */
     lat: v.optional(v.number()),
     lng: v.optional(v.number()),
     updatedAt: v.number(),
@@ -188,15 +192,26 @@ export default defineSchema({
       filterFields: ["visibility"],
     }),
 
-  /** Destinations already looked up. No coordinates: nothing was found. */
-  places: defineTable({
-    query: v.string(),
-    lat: v.optional(v.number()),
-    lng: v.optional(v.number()),
-  }).index("by_query", ["query"]),
+  /** Real places a search has found (convex/places.ts). Written only by the server, never changed. */
+  geoPlaces: defineTable({
+    key: v.string(),
+    label: v.string(),
+    name: v.string(),
+    country: v.optional(v.string()),
+    kind: placeKind,
+    lat: v.number(),
+    lng: v.number(),
+    area: v.optional(placeArea),
+  }).index("by_key", ["key"]),
 
-  /** One row: when the next lookup may go out (one a second, app-wide). */
-  placePace: defineTable({ nextAt: v.number() }),
+  /** Recent place searches and what they found, so the same letters aren't asked twice. Not who asked. */
+  geoSearches: defineTable({
+    query: v.string(),
+    placeIds: v.array(v.id("geoPlaces")),
+    expiresAt: v.number(),
+  })
+    .index("by_query", ["query"])
+    .index("by_expiry", ["expiresAt"]),
 
   /** Someone asking to join a public trip. */
   joinRequests: defineTable({

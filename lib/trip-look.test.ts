@@ -12,6 +12,7 @@ describe("stampLines", () => {
   test("the organizer's words win, then the destination, then the name", () => {
     expect(stampLines(trip("Beach", "Lisbon, Portugal", "LIS 27"))).toEqual(["LIS 27"]);
     expect(stampLines(trip("Beach", "Lisbon, Portugal"))).toEqual(["LISBON", "PORTUGAL"]);
+    expect(stampLines(trip("Beach", "Paris, Texas, United States"))).toEqual(["PARIS", "TEXAS"]);
     expect(stampLines(trip("Joshua Tree climbing"))).toEqual(["JOSHUA TREE", "CLIMBING"]);
   });
   test("long words are clipped, and there is always something to print", () => {

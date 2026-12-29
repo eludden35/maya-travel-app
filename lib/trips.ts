@@ -2,6 +2,7 @@ import "server-only";
 
 import { api } from "@/convex/_generated/api";
 import { readQuery, runMutation } from "@/lib/convex/server";
+import type { MapPlace } from "@/lib/place-types";
 import { statusFailure, statusResult } from "@/lib/rpc-result";
 import { isIsoDate, type TripDetails } from "@/lib/trip-fields";
 
@@ -43,6 +44,8 @@ export type Trip = {
   created_at: string;
   updated_at: string;
 };
+/** `place` is `null` until the organizer picks one, even when there is an older typed destination. */
+export type TripWithPlace = Trip & { place: MapPlace | null };
 export type TripMemberWithProfile = {
   profile_id: string;
   handle: string;
@@ -72,7 +75,8 @@ type TripDetailsError =
   | "invalid_name"
   | "invalid_description"
   | "invalid_dates"
-  | "invalid_destination"
+  | "invalid_place"
+  | "place_required"
   | "invalid_vibes"
   | "invalid_stamp";
 
@@ -173,7 +177,7 @@ export async function listProfileTrips(profileId: string): Promise<TripCard[]> {
  * One trip: public and unlisted trips for anyone holding the id, private
  * trips for their members. `null` when it doesn't exist or isn't visible.
  */
-export async function getTripById(tripId: string): Promise<Trip | null> {
+export async function getTripById(tripId: string): Promise<TripWithPlace | null> {
   return await readQuery(api.trips.get, { tripId }, "getTripById");
 }
 
@@ -227,7 +231,7 @@ export async function createTrip(
       description: details.description,
       startDate: details.startDate,
       endDate: details.endDate,
-      destination: details.destination,
+      placeId: details.placeId,
       vibes: details.vibes,
       stamp: details.stamp,
       visibility: details.visibility,
@@ -259,7 +263,7 @@ export async function updateTrip(
       description: details.description,
       startDate: details.startDate,
       endDate: details.endDate,
-      destination: details.destination,
+      placeId: details.placeId,
       vibes: details.vibes,
       stamp: details.stamp,
       visibility: details.visibility,
@@ -305,7 +309,8 @@ const CREATE_TRIP_ERRORS: readonly Failure<CreateTripResult>[] = [
   "invalid_name",
   "invalid_description",
   "invalid_dates",
-  "invalid_destination",
+  "invalid_place",
+  "place_required",
   "invalid_vibes",
   "invalid_stamp",
   "invalid_currency",
@@ -316,7 +321,8 @@ const UPDATE_TRIP_ERRORS: readonly Failure<UpdateTripResult>[] = [
   "invalid_name",
   "invalid_description",
   "invalid_dates",
-  "invalid_destination",
+  "invalid_place",
+  "place_required",
   "invalid_vibes",
   "invalid_stamp",
   "not_found",

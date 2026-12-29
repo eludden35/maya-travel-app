@@ -241,7 +241,8 @@ function formError(
     | "invalid_description"
     | "invalid_dates"
     | "invalid_currency"
-    | "invalid_destination"
+    | "invalid_place"
+    | "place_required"
     | "invalid_vibes"
     | "invalid_stamp",
 ): NonNullable<TripFormState["error"]> {
@@ -263,10 +264,13 @@ function formError(
       };
     case "invalid_currency":
       return { field: "currency", message: "Pick one of the listed currencies." };
-    case "invalid_destination":
+    case "invalid_place":
+      return { field: "destination", message: "Pick a place from the list." };
+    case "place_required":
       return {
         field: "destination",
-        message: "Keep the destination to one line, up to 80 characters.",
+        message:
+          "Public trips need a place from the list. Pick one, or make the trip private or unlisted.",
       };
     case "invalid_vibes":
       return { field: "vibes", message: "Pick up to three." };

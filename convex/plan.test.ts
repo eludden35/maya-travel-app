@@ -4,7 +4,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { suggestedPick } from "./lib/plan";
 import { publicUrl, readPreview } from "./plan";
-import { addMembers, as, newMember, newTest, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, type Test } from "./test.setup";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -15,7 +15,7 @@ afterEach(() => {
 async function setUp() {
   const t = newTest();
   const [ann, ben, cat, dee] = await Promise.all(["ann", "ben", "cat", "dee"].map((h) => newMember(t, h)));
-  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Kyoto", currency: "USD", visibility: "public" })).tripId!;
+  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Kyoto", currency: "USD", visibility: "public", placeId: await newPlace(t) })).tripId!;
   await addMembers(t, tripId, ben!, cat!);
   return { t, ann: ann!, ben: ben!, cat: cat!, dee: dee!, tripId };
 }

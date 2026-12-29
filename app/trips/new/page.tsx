@@ -35,7 +35,7 @@ export default async function NewTripPage() {
             startDate: "",
             endDate: "",
             currency: DEFAULT_TRIP_CURRENCY,
-            destination: "",
+            destination: null,
             vibes: [],
             stamp: "",
             visibility: "private",

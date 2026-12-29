@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { addMembers, as, newMember, newTest, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, type Test } from "./test.setup";
 
 const TODAY = "2027-01-01";
 
@@ -18,21 +18,20 @@ async function trip(
     destination?: string;
   } = {},
 ) {
+  const { destination = "Kyoto, Japan", ...rest } = more;
   return (await as(t, who).mutation(api.trips.create, {
     name,
     currency: "USD",
     visibility: "public",
-    ...more,
+    placeId: await newPlace(t, destination),
+    ...rest,
   })).tripId!;
 }
 
 beforeEach(() => {
-  // Lookups run only when a test advances the clock, so none leak into the next.
   vi.useFakeTimers();
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -174,62 +173,5 @@ describe("asking to join", () => {
     expect(await as(t, sam).query(api.joinRequests.mine, { tripId })).toBe("closed");
     const [row] = await t.run((ctx) => ctx.db.query("joinRequests").collect());
     expect(await as(t, ann).mutation(api.joinRequests.decide, { requestId: row!._id, accept: true })).toBe("not_found");
-  });
-});
-
-describe("finding a destination on the map", () => {
-  const point = async (t: Test, tripId: string) => {
-    const doc = await t.run((ctx) => ctx.db.get(tripId as Id<"trips">));
-    return [doc!.lat, doc!.lng];
-  };
-
-  test("looks each place up once, identifies itself, and keeps to the pace", async () => {
-    const at: number[] = [];
-    const lookups = vi.fn<typeof fetch>(async () => {
-      at.push(Date.now());
-      return Response.json([{ lat: "38.7", lon: "-9.1" }]);
-    });
-    vi.stubGlobal("fetch", lookups);
-    const t = newTest();
-    const ann = await newMember(t, "ann");
-    const first = await trip(t, ann, "A", { destination: "Lisbon, Portugal" });
-    const others = [];
-    for (const destination of ["Porto", "Faro", "Braga"]) others.push(await trip(t, ann, destination, { destination }));
-    for (let i = 0; i < 80; i++) {
-      vi.advanceTimersByTime(100);
-      await t.finishInProgressScheduledFunctions();
-    }
-    expect(await point(t, first)).toEqual([38.7, -9.1]);
-    for (const tripId of others) expect(await point(t, tripId)).toEqual([38.7, -9.1]);
-    expect(lookups).toHaveBeenCalledTimes(4);
-    const gaps = at.slice(1).map((time, i) => time - at[i]!);
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1000);
-    const init = lookups.mock.calls[0]![1]!;
-    expect((init.headers as Record<string, string>)["User-Agent"]).toContain("Jettison");
-
-    const again = await trip(t, ann, "B", { destination: " lisbon,  portugal" });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await point(t, again)).toEqual([38.7, -9.1]);
-    expect(lookups).toHaveBeenCalledTimes(4);
-  });
-
-  test("a new destination moves the pin; a failed lookup leaves none and is tried again", async () => {
-    const t = newTest();
-    const ann = await newMember(t, "ann");
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ lat: "1", lon: "2" }])));
-    const tripId = await trip(t, ann, "A", { destination: "Here" });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await point(t, tripId)).toEqual([1, 2]);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 503 })));
-    const move = () =>
-      as(t, ann).mutation(api.trips.update, { tripId, name: "A", destination: "There" });
-    await move();
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await point(t, tripId)).toEqual([undefined, undefined]);
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ lat: "3", lon: "4" }])));
-    vi.advanceTimersByTime(5000);
-    await move();
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await point(t, tripId)).toEqual([3, 4]);
   });
 });

@@ -62,7 +62,7 @@ export default async function EditTripPage({
             startDate: trip.start_date ?? "",
             endDate: trip.end_date ?? "",
             currency: trip.currency,
-            destination: trip.destination ?? "",
+            destination: trip.destination ? { label: trip.destination, place: trip.place } : null,
             vibes: trip.vibes,
             stamp: trip.stamp ?? "",
             visibility: trip.visibility,

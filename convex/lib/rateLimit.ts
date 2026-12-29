@@ -29,6 +29,8 @@ export const RATE_LIMIT_RULES = {
   plan_write: { max: 240, windowSeconds: 3600 },
   plan_answer: { max: 900, windowSeconds: 3600 },
   link_preview: { max: 40, windowSeconds: 3600 },
+  place_search: { max: 120, windowSeconds: 3600 },
+  place_search_daily: { max: 300, windowSeconds: 86400 },
   plan_ideas: { max: 6, windowSeconds: 86400 },
 } as const;
 

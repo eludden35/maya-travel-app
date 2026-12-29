@@ -8,7 +8,7 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-const NO_LOOK = { destination: null, vibes: [], stamp: null, visibility: "private" };
+const NO_LOOK = { placeId: null, vibes: [], stamp: null, visibility: "private" };
 
 describe("readTripDetails", () => {
   it("trims every field", () => {
@@ -30,15 +30,21 @@ describe("readTripDetails", () => {
     });
   });
 
-  it("reads the destination, vibes and stamp", () => {
-    const data = form({ name: "Porto", destination: " Porto, Portugal ", stamp: " OPO " });
+  it("reads the place, vibes and stamp", () => {
+    const data = form({ name: "Porto", place: " abc123 ", stamp: " OPO " });
     data.append("vibe", "City");
     data.append("vibe", "Food");
     expect(readTripDetails(data)).toMatchObject({
-      destination: "Porto, Portugal",
+      placeId: "abc123",
       vibes: ["City", "Food"],
       stamp: "OPO",
     });
+  });
+
+  it("leaves an untouched place alone, and passes unmatched words on to be refused", () => {
+    expect(readTripDetails(form({ name: "Porto", place: "keep" })).placeId).toBeUndefined();
+    expect(readTripDetails(form({ name: "Porto", place: "" })).placeId).toBeNull();
+    expect(readTripDetails(form({ name: "Porto", place: "unmatched" })).placeId).toBe("unmatched");
   });
 
   it("turns blank optional fields into null", () => {

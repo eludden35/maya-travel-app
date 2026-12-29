@@ -22,6 +22,7 @@ import { AppShell } from "@/components/jettison/app-shell";
 import { Avatar } from "@/components/jettison/avatar";
 import { BackIcon, LockIcon } from "@/components/jettison/icons";
 import { StateCard } from "@/components/jettison/state-card";
+import { PlaceMap } from "@/components/jettison/place-map";
 import { TripCover, TripStamp } from "@/components/jettison/trip-cover";
 import { Destination } from "@/components/jettison/trip-postcard";
 import { cx } from "@/lib/cx";
@@ -123,6 +124,10 @@ export default async function TripPage({
   const { before, tab: tabParam } = await searchParams;
   // "Show older posts" pages by the oldest post shown so far.
   const postsBefore = typeof before === "string" && isRecordId(before) ? before : null;
+  const where =
+    trip.place && trip.destination ? (
+      <PlaceMap key={trip.destination} place={trip.place} label={trip.destination} className="h-48 sm:h-64" />
+    ) : null;
   const tab: Tab = TABS.find(({ id: tabId }) => tabId === tabParam)?.id ?? "plan";
 
   return (
@@ -215,6 +220,7 @@ export default async function TripPage({
               </ul>
             </nav>
 
+            {tab === "plan" ? where : null}
             {tab === "plan" ? (
               <Suspense key="plan" fallback={<TabSkeleton title="Plan" loading="Loading the plan…" />}>
                 <TripPlan tripId={trip.id} />
@@ -263,6 +269,7 @@ export default async function TripPage({
           </>
         ) : (
           <>
+          {where}
           <JoinCard tripId={trip.id} standing={joinStanding} />
           <StateCard
             icon={<LockIcon className="h-8 w-8 text-secondary" />}

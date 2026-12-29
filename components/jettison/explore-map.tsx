@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { PinIcon } from "@/components/jettison/icons";
-import { MAP_STYLE } from "@/components/jettison/map-style";
+import { startMap } from "@/components/jettison/start-map";
 import { cx } from "@/lib/cx";
 
 export type MapPin = { id: string; name: string; dates: string; lat: number; lng: number };
@@ -28,23 +28,11 @@ export function ExploreMap({ pins, className }: { pins: MapPin[]; className?: st
     let map: MapLibre | null = null;
     let gone = false;
 
-    void import("maplibre-gl")
-      .then((maplibre) => {
-        if (gone) return;
-        maplibre.setWorkerUrl("/map/worker.mjs");
-        map = new maplibre.Map({
-          container: element,
-          style: MAP_STYLE,
-          center: [0, 25],
-          zoom: 0.8,
-          maxZoom: 14,
-          attributionControl: { compact: false },
-          // One finger scrolls the page, two move the map.
-          cooperativeGestures: true,
-          dragRotate: false,
-          pitchWithRotate: false,
-        });
-        map.touchZoomRotate.disableRotation();
+    void startMap(element, { center: [0, 25], zoom: 0.8 })
+      .then((started) => {
+        const { maplibre } = started;
+        map = started.map;
+        if (gone) return map.remove();
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
 
         const bounds = new maplibre.LngLatBounds();
@@ -85,7 +73,7 @@ export function ExploreMap({ pins, className }: { pins: MapPin[]; className?: st
   }, [pins]);
 
   return (
-    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map", className)}>
+    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map [&_.maplibregl-ctrl-attrib]:text-[11px]/4", className)}>
       <div ref={container} role="region" aria-label="Map of public trips" className="h-full w-full" />
       {state === "failed" ? (
         <p role="status" className="absolute inset-x-4 top-4 rounded-lg bg-paper/95 p-3 text-sm text-secondary">

@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { addMembers, as, newMember, newTest, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, type Test } from "./test.setup";
 
 async function setUp() {
   const t = newTest();
   const [ann, ben, dee] = await Promise.all(["ann", "ben", "dee"].map((h) => newMember(t, h)));
-  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Amalfi", currency: "USD", visibility: "public" })).tripId!;
+  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Amalfi", currency: "USD", visibility: "public", placeId: await newPlace(t) })).tripId!;
   await addMembers(t, tripId, ben!);
   return { t, ann: ann!, ben: ben!, dee: dee!, tripId };
 }

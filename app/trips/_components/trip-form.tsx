@@ -6,13 +6,13 @@ import { useActionState, useId, useState, type ChangeEvent } from "react";
 import { cx } from "@/lib/cx";
 import { TripStamp } from "@/components/jettison/trip-cover";
 
+import { PlacePicker, type Destination } from "@/app/trips/_components/place-picker";
 import type { TripFormField, TripFormState } from "@/app/_actions/trips-actions";
 import {
   TRIP_CURRENCIES,
   TRIP_DATE_MAX,
   TRIP_DATE_MIN,
   TRIP_DESCRIPTION_MAX,
-  TRIP_DESTINATION_MAX,
   TRIP_NAME_MAX,
   TRIP_STAMP_MAX,
   TRIP_VIBES,
@@ -27,7 +27,7 @@ export type TripFormValues = {
   startDate: string;
   endDate: string;
   currency: string;
-  destination: string;
+  destination: Destination | null;
   vibes: string[];
   stamp: string;
   visibility: TripDetails["visibility"];
@@ -74,13 +74,12 @@ export function TripForm({
   const datesError = errorFor("dates");
   const currencyError = errorFor("currency");
   const descriptionError = errorFor("description");
-  const destinationError = errorFor("destination");
   const vibesError = errorFor("vibes");
   const stampError = errorFor("stamp");
   const formError = state.error && !state.error.field ? state.error.message : null;
 
   const update =
-    (field: Exclude<keyof TripFormValues, "vibes" | "visibility">) =>
+    (field: Exclude<keyof TripFormValues, "vibes" | "visibility" | "destination">) =>
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setValues((current) => ({ ...current, [field]: event.target.value }));
 
@@ -120,31 +119,14 @@ export function TripForm({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-destination`} className="text-sm text-secondary">
-          Destination <span className="text-xs">(optional)</span>
-        </label>
-        <input
-          id={`${id}-destination`}
-          name="destination"
-          type="text"
-          autoComplete="off"
-          enterKeyHint="next"
-          maxLength={TRIP_DESTINATION_MAX}
-          value={values.destination}
-          onChange={update("destination")}
-          placeholder="Lisbon, Portugal"
-          disabled={pending}
-          aria-invalid={destinationError ? true : undefined}
-          aria-describedby={destinationError ? `${id}-destination-error` : undefined}
-          className={FIELD}
-        />
-        {destinationError ? (
-          <span id={`${id}-destination-error`} role="alert" className="text-sm text-error">
-            {destinationError}
-          </span>
-        ) : null}
-      </div>
+      <PlacePicker
+        initial={initialValues.destination}
+        value={values.destination}
+        onChange={(destination) => setValues((current) => ({ ...current, destination }))}
+        needed={values.visibility === "public"}
+        disabled={pending}
+        error={errorFor("destination")}
+      />
 
       <fieldset
         className="flex flex-col gap-2 m-0 p-0 border-0 min-w-0"
@@ -320,7 +302,7 @@ export function TripForm({
             <TripStamp
               trip={{
                 name: values.name,
-                destination: values.destination.trim() || null,
+                destination: values.destination?.label ?? null,
                 stamp: values.stamp.trim() || null,
               }}
               className="-rotate-3"

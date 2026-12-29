@@ -38,7 +38,14 @@ test("a new tester signs in, onboards, follows someone and plans a trip", async 
   await page.getByRole("link", { name: "Plan a trip" }).click();
   await expect(page).toHaveURL(/\/trips\/new$/);
   await page.getByLabel("Trip name").fill(`Lisbon ${suffix}`);
-  await page.getByLabel("Destination").fill("Lisbon, Portugal");
+  // Words that aren't a place from the list can't be saved.
+  await page.getByLabel("Destination").fill("Lisbon");
+  await expect(page.getByRole("option", { name: "Lisbon, Portugal" })).toBeVisible();
+  await page.getByRole("button", { name: "Create trip" }).click();
+  await expect(page.getByText("Pick a place from the list.", { exact: true })).toBeVisible();
+  await page.getByLabel("Destination").click();
+  await page.getByRole("option", { name: "Lisbon, Portugal" }).click();
+  await expect(page.getByRole("region", { name: "Map of Lisbon, Portugal" })).toBeVisible();
   await page.getByText("City", { exact: true }).click();
   await page.getByLabel("Starts").fill("2026-12-04");
   await page.getByLabel("Ends").fill("2026-12-07");
