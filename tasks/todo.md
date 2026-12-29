@@ -6,7 +6,7 @@
 - [x] Phase 2: "Your plan": the one next step, progress rings, and a reminder two days before a decide-by date.
 - [x] Phase 3: Things to do. Idea board, swipe deck with buttons, in / maybe / skip, planners schedule ideas, starter ideas written by Claude when `ANTHROPIC_API_KEY` is set in Convex.
 - [x] Phase 4: Flights. Suggested arrival window, each person's own flight (or "another way"), who lands when, a round map of where people fly from, Google Flights search links, remembered home airport.
-- [ ] Phase 5: Getting around.
+- [x] Phase 5: Getting around. A decision per leg; options carry a mode, seats and a driver; the plan says when a ride doesn't seat everyone.
 
 ---
 

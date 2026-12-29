@@ -10,7 +10,7 @@ import { Avatar } from "@/components/jettison/avatar";
 import { CheckIcon, CloseIcon, HeartIcon, OutLinkIcon } from "@/components/jettison/icons";
 import { cx } from "@/lib/cx";
 import { formatMoney } from "@/lib/money";
-import { goingCount, type Decision, type Level, type PlanOption } from "@/lib/plan-types";
+import { goingCount, modeLabel, seatNote, type Decision, type Level, type PlanOption } from "@/lib/plan-types";
 
 export const SPRING = { type: "spring", stiffness: 420, damping: 26 } as const;
 
@@ -131,6 +131,25 @@ export function PriceLine({ option, decision }: { option: PlanOption; decision: 
   );
 }
 
+/** For a ride: how, how many seats, and who drives. */
+export function RideLine({ option, decision }: { option: PlanOption; decision: Decision }) {
+  const { board } = usePlan();
+  if (decision.kind !== "transport") return null;
+  const mode = modeLabel(option.mode);
+  const going = goingCount(board, decision);
+  const seats = seatNote(option.seats, going);
+  const short = option.seats !== null && option.seats < going;
+  const driver = board.members.find((m) => m.id === option.driver_id);
+  if (!mode && !seats && !driver) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      {mode ? <span className="rounded-full bg-ember-soft px-2.5 py-1 font-medium text-ink">{mode}</span> : null}
+      {seats ? <span className={cx("rounded-full px-2.5 py-1", short ? "bg-ink font-medium text-paper" : "bg-card text-body")}>{seats}</span> : null}
+      {driver ? <span className="rounded-full bg-card px-2.5 py-1 text-body">{driver.id === board.viewer.id ? "You drive" : `${driver.display_name} drives`}</span> : null}
+    </div>
+  );
+}
+
 const TEXT_BUTTON = "inline-flex h-11 items-center rounded-md px-3 text-sm text-secondary hover:bg-card hover:text-ink";
 
 /** One choice in a decision: what it is, what people think, and (for planners) locking it in. */
@@ -190,6 +209,7 @@ export function OptionCard({ option, decision, index }: { option: PlanOption; de
         <div className="flex flex-col gap-1">
           <h4 className="font-display text-lg leading-tight break-words text-ink">{option.title}</h4>
           <PriceLine option={option} decision={decision} />
+          <RideLine option={option} decision={decision} />
           {option.note ? <p className="text-sm leading-relaxed break-words whitespace-pre-line text-secondary">{option.note}</p> : null}
           {option.url ? (
             <a

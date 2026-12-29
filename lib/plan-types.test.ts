@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { areaProgress, dayRange, daysUntil, dueCopy, myProgress, nextStep, planCopy, shortDay } from "./plan-types";
+import { MODES, modeLabel, seatNote, areaProgress, dayRange, daysUntil, dueCopy, myProgress, nextStep, planCopy, shortDay } from "./plan-types";
 
 describe("plan dates", () => {
   it("prints days the same on the server and in the browser", () => {
@@ -82,5 +82,20 @@ describe("the next step", () => {
     expect(myProgress(b)).toEqual({ done: 1, total: 2 });
     expect(dueCopy("2027-04-27", TODAY)).toBe("yesterday");
     expect(daysUntil("2027-05-08", TODAY)).toBe(10);
+  });
+});
+
+describe("rides", () => {
+  it("names each way of getting around", () => {
+    expect(MODES.map((m) => m.id)).toEqual(["transit", "rental", "driver", "rideshare", "walk", "other"]);
+    expect(modeLabel("driver")).toBe("Private driver");
+    expect(modeLabel(null)).toBeNull();
+  });
+
+  it("says whether everyone fits, without refusing anyone", () => {
+    expect(seatNote(null, 6)).toBeNull();
+    expect(seatNote(7, 6)).toBe("7 seats, room for all 6");
+    expect(seatNote(5, 7)).toBe("5 seats for 7 people: 2 will need another way");
+    expect(seatNote(1, 2)).toBe("1 seat for 2 people: 1 will need another way");
   });
 });

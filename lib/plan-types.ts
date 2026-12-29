@@ -46,6 +46,7 @@ const COPY: Record<string, string> = {
   invalid_price: "Enter the price as a number, like 420 or 420.50.",
   invalid_note: "Keep the note under 500 characters.",
   invalid_place: "Keep the place to one line, up to 80 characters.",
+  invalid_mode: "Pick how you'd get there.",
   invalid_seats: "Seats should be a whole number from 1 to 60.",
   invalid_time: "Pick a day to go with the time.",
   not_a_member: "That person isn't on this trip.",
@@ -84,6 +85,29 @@ export function dayRange(start: string | null, end: string | null): string | nul
     return start.slice(0, 7) === end.slice(0, 7) ? `${shortDay(start)} – ${Number(end.slice(8, 10))}` : `${shortDay(start)} – ${shortDay(end)}`;
   }
   return start ? `From ${shortDay(start)}` : end ? `Until ${shortDay(end)}` : null;
+}
+
+/** Ways of getting around, in the order they're offered. */
+export const MODES = [
+  { id: "transit", label: "Public transport", hint: "Train, bus, ferry or metro", example: "Train to Sorrento" },
+  { id: "rental", label: "Rental car", hint: "Someone in the group drives", example: "Rental van" },
+  { id: "driver", label: "Private driver", hint: "A booked car or shuttle with a driver", example: "Shuttle with a driver" },
+  { id: "rideshare", label: "Taxi or rideshare", hint: "Hail it when you need it", example: "Taxis from the airport" },
+  { id: "walk", label: "On foot", hint: "Close enough to walk", example: "Walk from the station" },
+  { id: "other", label: "Something else", hint: "A boat, bikes, a friend's car", example: "Ferry across" },
+] as const;
+export type Mode = (typeof MODES)[number]["id"];
+export const modeLabel = (mode: string | null): string | null => MODES.find((m) => m.id === mode)?.label ?? null;
+
+/**
+ * Whether a ride has room for everyone going. Says who's left over rather
+ * than refusing: they can go another way.
+ */
+export function seatNote(seats: number | null, going: number): string | null {
+  if (seats === null) return null;
+  if (seats >= going) return `${seats} ${seats === 1 ? "seat" : "seats"}, room for all ${going}`;
+  const over = going - seats;
+  return `${seats} ${seats === 1 ? "seat" : "seats"} for ${going} people: ${over} will need another way`;
 }
 
 /** Whole days from `today` to `date`, both "YYYY-MM-DD". Negative once it's past. */

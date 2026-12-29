@@ -596,7 +596,7 @@ export const lock = mutation({
       ? await ctx.db.insert("tripMoments", {
           tripId: at.tripId,
           createdBy: at.userId,
-          title: (at.decision.kind === "stay" ? `Stay: ${option.title}` : option.title).slice(0, TITLE_MAX),
+          title: (at.decision.kind === "stay" ? `Stay: ${option.title}` : `${at.decision.title}: ${option.title}`).slice(0, TITLE_MAX),
           date: day,
           time: option.time,
           place: option.place,
