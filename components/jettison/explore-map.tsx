@@ -73,7 +73,7 @@ export function ExploreMap({ pins, className }: { pins: MapPin[]; className?: st
   }, [pins]);
 
   return (
-    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map", className)}>
+    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map [&_.maplibregl-ctrl-attrib]:text-[11px]/4", className)}>
       <div ref={container} role="region" aria-label="Map of public trips" className="h-full w-full" />
       {state === "failed" ? (
         <p role="status" className="absolute inset-x-4 top-4 rounded-lg bg-paper/95 p-3 text-sm text-secondary">

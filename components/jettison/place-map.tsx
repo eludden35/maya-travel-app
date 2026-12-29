@@ -66,7 +66,7 @@ export function PlaceMap({
   }, [lat, lng, kind, west, south, east, north, still]);
 
   return (
-    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map", className)}>
+    <div className={cx("relative overflow-hidden rounded-xl border border-hairline bg-map [&_.maplibregl-ctrl-attrib]:text-[11px]/4", className)}>
       <div ref={container} role="region" aria-label={`Map of ${label}`} className="h-full w-full" />
       {failed ? (
         <p role="status" className="absolute inset-x-4 top-4 rounded-lg bg-paper/95 p-3 text-sm text-secondary">

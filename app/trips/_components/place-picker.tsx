@@ -32,7 +32,7 @@ export function PlacePicker({
   onChange,
   needed,
   disabled,
-  error,
+  error: refusal,
 }: {
   initial: Destination | null;
   value: Destination | null;
@@ -88,6 +88,8 @@ export function PlacePicker({
     setOpen(false);
   };
 
+  // Picking a place answers whatever the server said about the last one.
+  const error = picked && value.place ? null : refusal;
   const sent = picked ? (value.id ?? PLACE_KEPT) : typed === "" ? "" : PLACE_UNMATCHED;
   const note = searching
     ? "Searching…"
