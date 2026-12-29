@@ -27,10 +27,13 @@ export function BlockLink({
   profileId,
   profileHandle,
   initiallyBlocked,
+  button = false,
 }: {
   profileId: string;
   profileHandle: string;
   initiallyBlocked: boolean;
+  /** Sized like the buttons beside it on a profile, not a small link. */
+  button?: boolean;
 }) {
   const [blocked, setBlocked] = useState(initiallyBlocked);
   const [pending, startTransition] = useTransition();
@@ -85,10 +88,14 @@ export function BlockLink({
     });
   };
 
+  const look = button
+    ? "h-11 rounded-md px-3 text-sm text-secondary hover:bg-card disabled:opacity-60"
+    : "text-xs text-secondary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ember disabled:opacity-60";
+
   return (
-    <span className="flex flex-col items-end gap-1">
+    <span className={button ? "inline-flex flex-col" : "flex flex-col items-end gap-1"}>
       {blocked ? (
-        <span className="flex items-center gap-2 text-xs text-secondary">
+        <span className={`flex items-center text-secondary ${button ? "text-sm" : "gap-2 text-xs"}`}>
           <span aria-hidden="true">Blocked</span>
           <span aria-hidden="true">·</span>
           <button
@@ -96,7 +103,7 @@ export function BlockLink({
             onClick={onUnblock}
             disabled={pending}
             aria-label={`Unblock @${profileHandle}.`}
-            className="underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-ember disabled:opacity-60"
+            className={`${look} hover:text-ink`}
           >
             Unblock
           </button>
@@ -107,7 +114,7 @@ export function BlockLink({
           onClick={onBlock}
           disabled={pending}
           aria-label={`Block @${profileHandle}.`}
-          className="text-xs text-secondary underline underline-offset-2 hover:text-error focus-visible:outline-2 focus-visible:outline-ember disabled:opacity-60"
+          className={`${look} hover:text-error`}
         >
           Block
         </button>

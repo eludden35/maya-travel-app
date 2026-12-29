@@ -180,6 +180,7 @@ function Bubble({
             what="message"
             authorName={person.display_name}
             reported={message.reported_by_me}
+            small
           />
         )}
       </div>

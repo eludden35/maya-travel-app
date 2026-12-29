@@ -78,6 +78,7 @@ export async function Comments({ postId, open }: { postId: string; open: boolean
                       what="comment"
                       authorName={comment.author_display_name}
                       reported={comment.reported_by_me}
+                      small
                     />
                   )}
                 </div>

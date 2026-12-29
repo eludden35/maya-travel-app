@@ -33,12 +33,14 @@ const SCREENS = [
   "/settings/account",
 ];
 
-test("screens have no accessibility problems a machine can find", async ({ page }) => {
+test("screens have no accessibility problems a machine can find, and fit the screen", async ({ page }) => {
   test.setTimeout(240_000);
   const problems: string[] = [];
   const check = async (path: string) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (sideways > 0) problems.push(`${path}: scrolls sideways by ${sideways}px`);
     // Third-party map controls are MapLibre's own.
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).exclude(".maplibregl-map").analyze();
     for (const v of violations) {

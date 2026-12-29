@@ -126,10 +126,10 @@ export default async function TripPage({
     <AppShell profile={profile}>
       <div className="mx-auto flex max-w-3xl flex-col gap-4 xl:max-w-4xl">
         <Link
-          href="/trips"
+          href={isMember ? "/trips" : "/explore"}
           className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start px-2 text-sm text-secondary hover:text-ink"
         >
-          <BackIcon className="h-4 w-4" /> Your trips
+          <BackIcon className="h-4 w-4" /> {isMember ? "Your trips" : "Explore"}
         </Link>
 
         <header className="overflow-hidden rounded-xl border border-hairline bg-paper">

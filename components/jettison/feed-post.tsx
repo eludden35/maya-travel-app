@@ -95,7 +95,7 @@ const AUDIENCE = {
 
 export function Byline({ post }: { post: Post }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <Link
         href={`/profile/${post.author_handle}`}
         className="group flex min-h-11 min-w-0 items-center gap-3"

@@ -83,7 +83,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
             following={person.following}
             className="mt-5 sm:max-w-sm"
           />
-          <div className="mt-5 flex flex-wrap items-center gap-4">
+          <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2">
             {isSelf ? (
               <Link
                 href="/settings/profile"
@@ -113,6 +113,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
                   profileId={person.id}
                   profileHandle={person.handle}
                   initiallyBlocked={isBlocking}
+                  button
                 />
                 <ReportButton
                   target="profile"

@@ -25,7 +25,7 @@ export async function MessagesFrame({
   const conversations = await listConversations();
   return (
     <AppShell profile={profile}>
-      <div className="mx-auto grid max-w-5xl items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
         <section
           aria-labelledby="conversations"
           className={cx("flex-col gap-4 lg:sticky lg:top-20 lg:flex", active ? "hidden" : "flex")}

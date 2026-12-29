@@ -27,7 +27,11 @@ export function ConversationList({
       trip?.name.toLowerCase().includes(wanted),
   );
   if (conversations.length === 0) {
-    return <p className="text-sm text-secondary">No conversations yet.</p>;
+    return (
+      <p className="rounded-xl border border-hairline bg-paper p-5 text-sm text-secondary">
+        No conversations yet. Press New message to start one.
+      </p>
+    );
   }
   return (
     <>
