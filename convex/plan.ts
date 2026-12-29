@@ -1,3 +1,4 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -7,6 +8,7 @@ import {
   internalMutation,
   mutation,
   query,
+  type ActionCtx,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
@@ -851,10 +853,13 @@ export const preview = action({
   },
 });
 
-/** Who is calling an action: the user id at the front of the token's subject. */
-async function callerOf(ctx: { auth: { getUserIdentity: () => Promise<{ subject: string } | null> } }) {
-  const identity = await ctx.auth.getUserIdentity();
-  return identity ? (identity.subject.split("|")[0] as Id<"users">) : null;
+/**
+ * Who is calling an action. The token names a session, not a user, so this
+ * asks Convex Auth whose session it is, the same way queries and mutations do.
+ */
+export async function callerOf(ctx: ActionCtx): Promise<Id<"users"> | null> {
+  // It only needs `auth` and `runQuery`, which an action has; the library's type is a release behind.
+  return await getAuthUserId<"users">(ctx as unknown as QueryCtx);
 }
 
 export const chargePreview = internalMutation({
