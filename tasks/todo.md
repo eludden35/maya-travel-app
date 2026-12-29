@@ -3,7 +3,7 @@
 **Decision:** founder, 2026-12-29. The MVP is the whole v0 design (`v0/eludden35-73ab3f27`), built in phases, one PR each. The plan is the "Jettison MVP build plan" doc.
 
 - [x] Phase 1: app shell, home, trips, trip page, add expense, pay, profile, moderation, in the v0 design.
-- [ ] Phase 2: photo posts, trip covers, avatars, feed. Photos show at once and are reviewed when reported (founder decision).
+- [x] Phase 2: photo posts, trip covers, avatars, feed, itinerary, trip visibility. Photos show at once and are reviewed when reported (founder decision).
 - [ ] Phase 3: reactions and comments.
 - [ ] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
 - [ ] Phase 5: Explore with a real interactive map, and search. Needs a map provider.
@@ -13,7 +13,7 @@ Departures from the v0 design in phase 1:
 
 - Trips keep their id in the address. A readable one would put private trip names in links and make unlisted trips guessable.
 - "Pay my share" records a payment; it isn't a card checkout. Jettison doesn't move money.
-- No Itinerary tab: nothing in the plan or the backend covers it yet (open question for the founder).
+- The Itinerary tab arrived in phase 2 (`tripMoments`), because the MVP is the whole design.
 - Explore, search, alerts and messages stay out of navigation until their phases ship.
 
 ---

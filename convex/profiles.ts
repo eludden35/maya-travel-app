@@ -4,7 +4,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
 import { countFollows } from "./lib/follows";
+import { claimImage, dropImage, imageUrl } from "./lib/media";
+import { follows } from "./lib/people";
 import { consumeRateLimit } from "./lib/rateLimit";
+import { fileReport, hasReported } from "./lib/reports";
 import {
   charLength,
   HANDLE_SHAPE,
@@ -18,6 +21,7 @@ import {
   inviteProblem,
   iso,
   joinTripByInvite,
+  normalizeId,
 } from "./lib/trips";
 
 export const profileRow = v.object({
@@ -27,11 +31,12 @@ export const profileRow = v.object({
   bio: v.union(v.string(), v.null()),
   is_moderator: v.boolean(),
   is_discoverable: v.boolean(),
+  avatar_url: v.union(v.string(), v.null()),
   created_at: v.string(),
   updated_at: v.string(),
 });
 
-export function toProfileRow(profile: Doc<"profiles">) {
+export async function toProfileRow(ctx: QueryCtx | MutationCtx, profile: Doc<"profiles">) {
   return {
     id: profile.userId as string,
     handle: profile.handle,
@@ -39,6 +44,7 @@ export function toProfileRow(profile: Doc<"profiles">) {
     bio: profile.bio ?? null,
     is_moderator: profile.isModerator,
     is_discoverable: profile.isDiscoverable,
+    avatar_url: await imageUrl(ctx, profile.avatarImageId),
     created_at: iso(profile._creationTime),
     updated_at: iso(profile.updatedAt),
   };
@@ -52,7 +58,7 @@ export const me = query({
     const userId = await currentUserId(ctx);
     if (userId === null) return null;
     const profile = await profileOf(ctx, userId);
-    return profile ? toProfileRow(profile) : null;
+    return profile ? await toProfileRow(ctx, profile) : null;
   },
 });
 
@@ -74,7 +80,7 @@ export const viewer = query({
     return {
       userId,
       email: user?.email ?? null,
-      profile: profile ? toProfileRow(profile) : null,
+      profile: profile ? await toProfileRow(ctx, profile) : null,
     };
   },
 });
@@ -206,6 +212,7 @@ export const byHandle = query({
       handle: v.string(),
       display_name: v.string(),
       bio: v.union(v.string(), v.null()),
+      avatar_url: v.union(v.string(), v.null()),
       created_at: v.string(),
       followers: v.number(),
       following: v.number(),
@@ -214,6 +221,8 @@ export const byHandle = query({
         isFollowing: v.boolean(),
         followsYou: v.boolean(),
         isBlocking: v.boolean(),
+        isMuting: v.boolean(),
+        reportedByMe: v.boolean(),
       }),
     }),
   ),
@@ -234,19 +243,18 @@ export const byHandle = query({
           q.eq("blockerId", blockerId).eq("blockedId", blockedId),
         )
         .unique();
-    const follows = (followerId: Id<"users">, followeeId: Id<"users">) =>
-      ctx.db
-        .query("follows")
-        .withIndex("by_follower_followee", (q) =>
-          q.eq("followerId", followerId).eq("followeeId", followeeId),
-        )
-        .unique();
     if ((await blocks(userId, viewerId)) !== null) return null;
 
-    const [blocking, followed, followsBack, counts] = await Promise.all([
+    const [blocking, isFollowing, followsYou, muting, reportedByMe, avatar, counts] = await Promise.all([
       blocks(viewerId, userId),
-      follows(viewerId, userId),
-      follows(userId, viewerId),
+      follows(ctx, viewerId, userId),
+      follows(ctx, userId, viewerId),
+      ctx.db
+        .query("mutes")
+        .withIndex("by_muter_muted", (q) => q.eq("muterId", viewerId).eq("mutedId", userId))
+        .unique(),
+      hasReported(ctx, viewerId, "profile", userId),
+      imageUrl(ctx, profile.avatarImageId),
       countFollows(ctx, userId),
     ]);
     return {
@@ -254,13 +262,16 @@ export const byHandle = query({
       handle: profile.handle,
       display_name: profile.displayName,
       bio: profile.bio ?? null,
+      avatar_url: avatar,
       created_at: iso(profile._creationTime),
       ...counts,
       relation: {
         isSelf: userId === viewerId,
-        isFollowing: followed !== null,
-        followsYou: followsBack !== null,
+        isFollowing,
+        followsYou,
         isBlocking: blocking !== null,
+        isMuting: muting !== null,
+        reportedByMe,
       },
     };
   },
@@ -306,6 +317,53 @@ export const update = mutation({
   },
 });
 
+/** Set the caller's profile photo to one of their uploads, or `null` to remove it. */
+export const setAvatar = mutation({
+  args: { imageId: v.union(v.string(), v.null()) },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    const profile = userId ? await profileOf(ctx, userId) : null;
+    if (userId === null || profile === null) return "unauthorized";
+    if ((await consumeRateLimit(ctx, userId, "profile_update")) > 0) return "rate_limited";
+    let avatarImageId: Id<"images"> | undefined;
+    if (args.imageId !== null) {
+      const claimed = await claimImage(ctx, userId, args.imageId, "avatar");
+      if (claimed === null) return "invalid_photo";
+      avatarImageId = claimed;
+    }
+    await dropImage(ctx, profile.avatarImageId);
+    await ctx.db.patch(profile._id, { avatarImageId, updatedAt: Date.now() });
+    return "ok";
+  },
+});
+
+/** Report someone's profile: their name, photo or bio. */
+export const report = mutation({
+  args: { profileId: v.string(), reason: v.string(), note: v.optional(v.union(v.string(), v.null())) },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    if (userId === null) return "unauthorized";
+    const targetId = normalizeId(ctx, "users", args.profileId);
+    const profile = targetId ? await profileOf(ctx, targetId) : null;
+    if (targetId === null || profile === null) return "not_found";
+    if (targetId === userId) return "own_post";
+    return await fileReport(
+      ctx,
+      userId,
+      {
+        targetType: "profile",
+        targetId,
+        authorId: targetId,
+        text: [profile.displayName, profile.bio].filter(Boolean).join("\n"),
+      },
+      args.reason,
+      args.note,
+    );
+  },
+});
+
 /**
  * Up to `limit` other discoverable profiles, newest first, with whether the
  * caller follows each. Leaves out the caller, `excludeIds` (the caller's
@@ -319,6 +377,7 @@ export const listDiscoverable = query({
       handle: v.string(),
       display_name: v.string(),
       bio: v.union(v.string(), v.null()),
+      avatar_url: v.union(v.string(), v.null()),
       isFollowing: v.boolean(),
     }),
   ),
@@ -343,18 +402,13 @@ export const listDiscoverable = query({
         )
         .unique();
       if (blockedMe !== null) continue;
-      const follow = await ctx.db
-        .query("follows")
-        .withIndex("by_follower_followee", (q) =>
-          q.eq("followerId", viewerId).eq("followeeId", profile.userId),
-        )
-        .unique();
       result.push({
         id: profile.userId as string,
         handle: profile.handle,
         display_name: profile.displayName,
         bio: profile.bio ?? null,
-        isFollowing: follow !== null,
+        avatar_url: await imageUrl(ctx, profile.avatarImageId),
+        isFollowing: await follows(ctx, viewerId, profile.userId),
       });
     }
     return result;

@@ -16,7 +16,7 @@ import { listMyTripsAction, type TripChoice } from "@/app/_actions/trip-choices-
 import {
   CloseIcon,
   ForwardIcon,
-  NoteIcon,
+  PhotoIcon,
   ReceiptIcon,
   TripsIcon,
 } from "@/components/jettison/icons";
@@ -24,12 +24,12 @@ import { TripCover } from "@/components/jettison/trip-cover";
 
 const OpenCreate = createContext<() => void>(() => {});
 
-type Kind = "note" | "expense";
+type Kind = "postcard" | "expense";
 const CHOOSE: Record<Kind, { title: string; hint: string; href: (tripId: string) => string }> = {
-  note: {
-    title: "Write a trip note",
-    hint: "Which trip is it for?",
-    href: (id) => `/trips/${id}?tab=notes`,
+  postcard: {
+    title: "Write a postcard",
+    hint: "Which trip is it from?",
+    href: (id) => `/compose?trip=${id}`,
   },
   expense: {
     title: "Split an expense",
@@ -103,8 +103,8 @@ export function CreateFlow({ children }: { children: ReactNode }) {
                 </Link>
               </li>
               <li>
-                <button type="button" onClick={() => choose("note")} className={ROW}>
-                  <Choice icon={<NoteIcon />} title={CHOOSE.note.title} sub="Tell everyone on the trip" />
+                <button type="button" onClick={() => choose("postcard")} className={ROW}>
+                  <Choice icon={<PhotoIcon />} title={CHOOSE.postcard.title} sub="Share photos from a trip" />
                 </button>
               </li>
               <li>
@@ -135,7 +135,7 @@ export function CreateFlow({ children }: { children: ReactNode }) {
                     <li key={trip.id}>
                       <Link href={CHOOSE[kind].href(trip.id)} onClick={close} className={ROW}>
                         <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md">
-                          <TripCover tripId={trip.id} />
+                          <TripCover tripId={trip.id} src={trip.coverUrl} />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-display text-base leading-tight">

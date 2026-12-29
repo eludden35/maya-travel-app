@@ -39,6 +39,7 @@ export type Trip = {
   destination: string | null;
   vibes: string[];
   stamp: string | null;
+  cover_url: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -46,6 +47,7 @@ export type TripMemberWithProfile = {
   profile_id: string;
   handle: string;
   display_name: string;
+  avatar_url: string | null;
   role: TripMemberRole;
   joined_at: string;
 };
@@ -53,12 +55,12 @@ export type TripMemberWithProfile = {
 export type TripWithMemberCount = Trip & { memberCount: number };
 
 /**
- * A trip as a card. `faces`, `noteCount` and `expenseCount` are for members;
+ * A trip as a card. `faces`, `postCount` and `expenseCount` are for members;
  * an outsider's card has none of them.
  */
 export type TripCard = TripWithMemberCount & {
-  faces: { profile_id: string; display_name: string }[];
-  noteCount: number | null;
+  faces: { profile_id: string; display_name: string; avatar_url: string | null }[];
+  postCount: number | null;
   expenseCount: number | null;
 };
 
@@ -207,8 +209,8 @@ export async function isTripMember(
 }
 
 /**
- * Create a private trip in `currency` with the caller as organizer. Trips
- * are private in UAT-1; the visibility enum stays for later rounds.
+ * Create a trip in `currency` with the caller as organizer. Private unless
+ * they choose otherwise.
  */
 export async function createTrip(
   details: TripDetails,
@@ -228,6 +230,7 @@ export async function createTrip(
       destination: details.destination,
       vibes: details.vibes,
       stamp: details.stamp,
+      visibility: details.visibility,
     },
     "createTrip",
   );
@@ -259,10 +262,16 @@ export async function updateTrip(
       destination: details.destination,
       vibes: details.vibes,
       stamp: details.stamp,
+      visibility: details.visibility,
     },
     "updateTrip",
   );
   return statusResult("updateTrip", status, UPDATE_TRIP_ERRORS);
+}
+
+/** Use one of the organizer's uploads as the trip's cover, or `null` for none. */
+export async function setTripCover(tripId: string, imageId: string | null): Promise<boolean> {
+  return (await runMutation(api.trips.setCover, { tripId, imageId }, "setTripCover")) === "ok";
 }
 
 /** Delete a trip and everything in it (organizer only). */

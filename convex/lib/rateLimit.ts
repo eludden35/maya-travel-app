@@ -17,7 +17,7 @@ export const RATE_LIMIT_RULES = {
   comment: { max: 60, windowSeconds: 3600 },
   dm: { max: 100, windowSeconds: 3600 },
   join_request: { max: 20, windowSeconds: 86400 },
-  images_upload: { max: 10, windowSeconds: 3600 },
+  images_upload: { max: 60, windowSeconds: 3600 },
   tos_accept: { max: 10, windowSeconds: 3600 },
   trip_create: { max: 10, windowSeconds: 3600 },
   trip_write: { max: 60, windowSeconds: 3600 },

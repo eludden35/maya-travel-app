@@ -25,7 +25,7 @@ export function TripPostcard({ trip }: { trip: TripCard }) {
       className="group block h-full overflow-hidden rounded-xl border border-hairline bg-paper shadow-[0_1px_0_rgb(122_95_60/0.05),0_8px_24px_-12px_rgb(122_95_60/0.18)] transition-colors hover:border-ember/40"
     >
       <div className="relative aspect-[4/3] bg-card">
-        <TripCover tripId={trip.id} />
+        <TripCover tripId={trip.id} src={trip.cover_url} />
         <TripStamp trip={trip} className="absolute top-3 left-3" />
         {trip.visibility === "public" ? (
           <PublicTripStamp className="absolute top-3 right-3 h-14 w-14 -rotate-6 opacity-90" />
@@ -57,7 +57,7 @@ export function TripRow({ trip }: { trip: TripCard }) {
     >
       <div className="flex gap-3 sm:gap-4">
         <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-lg bg-card sm:h-32 sm:w-32">
-          <TripCover tripId={trip.id} />
+          <TripCover tripId={trip.id} src={trip.cover_url} />
           <TripStamp trip={trip} className="absolute top-2 left-2" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -77,9 +77,9 @@ export function TripRow({ trip }: { trip: TripCard }) {
           </div>
         </div>
       </div>
-      {trip.noteCount !== null && trip.expenseCount !== null ? (
+      {trip.postCount !== null && trip.expenseCount !== null ? (
         <dl className="mt-3 grid grid-cols-2 gap-2">
-          <Inside icon={<NoteIcon className="h-4 w-4" />} label="Notes" count={trip.noteCount} one="note" many="notes" />
+          <Inside icon={<NoteIcon className="h-4 w-4" />} label="Posts" count={trip.postCount} one="post" many="posts" />
           <Inside icon={<CardIcon className="h-4 w-4" />} label="Money" count={trip.expenseCount} one="expense" many="expenses" />
         </dl>
       ) : null}
@@ -115,7 +115,11 @@ export function Destination({ name }: { name: string }) {
 function Faces({ trip }: { trip: TripCard }) {
   return (
     <AvatarStack
-      people={trip.faces.map((face) => ({ id: face.profile_id, name: face.display_name }))}
+      people={trip.faces.map((face) => ({
+        id: face.profile_id,
+        name: face.display_name,
+        src: face.avatar_url,
+      }))}
       total={trip.faces.length > 0 ? trip.memberCount : 0}
     />
   );

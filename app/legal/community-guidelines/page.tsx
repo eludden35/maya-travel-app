@@ -8,7 +8,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-const LAST_UPDATED = "2026-04-19";
+const LAST_UPDATED = "2026-12-29";
 
 export const metadata: Metadata = {
   title: "Community Guidelines · Jettison",
@@ -52,21 +52,20 @@ export default function CommunityGuidelinesPage() {
           </p>
         </Section>
 
-        <Section number="02" heading="Image review">
+        <Section number="02" heading="Photos and reports">
           <p>
-            Every image you upload — profile avatars, post photos, anything
-            else — is reviewed before it becomes visible to anyone other than
-            you. We strip the GPS coordinates from each image&rsquo;s EXIF
-            metadata on upload, run automated CSAM scanning, and route the
-            image to a human moderator. Decisions land as approve, reject,
-            or quarantine; CSAM is quarantined and reported to the
-            appropriate authorities under our legal obligations.
+            Photos you add (a profile photo, a trip&rsquo;s cover, a postcard)
+            show right away to the people you share them with. We remove the
+            location and other hidden details from each one before we store
+            it. We don&rsquo;t review photos before they appear.
           </p>
           <p>
-            The target turnaround is under 24 hours at MVP. While an image
-            is in review, it is invisible to your followers, to the other
-            members of the trip it belongs to, and to organizers — no
-            exceptions.
+            Anyone who can see something can report it. When three people
+            report the same post, it&rsquo;s hidden until a moderator decides.
+            A moderator either dismisses the report or takes the content
+            down; a post that&rsquo;s taken down stays visible only to the
+            person who wrote it. We report child sexual abuse material to the
+            appropriate authorities.
           </p>
         </Section>
 

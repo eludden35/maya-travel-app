@@ -17,11 +17,13 @@ const ITEM =
 export function AccountMenu({
   id,
   name,
+  avatarUrl,
   handle,
   isModerator,
 }: {
   id: string;
   name: string;
+  avatarUrl: string | null;
   handle: string;
   isModerator: boolean;
 }) {
@@ -58,7 +60,7 @@ export function AccountMenu({
         aria-label="Your account"
         className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full bg-card py-1 pr-3 pl-1 hover:bg-card/70 [&::-webkit-details-marker]:hidden"
       >
-        <Avatar id={id} name={name} size="sm" className="ring-1 ring-hairline" />
+        <Avatar id={id} name={name} src={avatarUrl} size="sm" className="ring-1 ring-hairline" />
         <DownIcon className="h-3.5 w-3.5 text-secondary" />
       </summary>
       <div className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-hairline bg-paper p-2 shadow-xl">

@@ -2,12 +2,12 @@
 
 import { useActionState, useId, useState } from "react";
 
-import type { NoteFormState } from "@/app/_actions/trip-posts-actions";
+import type { NoteFormState } from "@/app/_actions/posts-actions";
 import { POST_BODY_MAX } from "@/lib/post-fields";
 
 /**
- * "Write a trip note" (Bead tripplanner-2o5.6). Text only: there's no photo
- * control in UAT-1 (test plan S6-N2).
+ * "Write a trip note" (Bead tripplanner-2o5.6). Text only; a
+ * post with photos is a postcard (/compose).
  *
  * The textarea is controlled, so React's reset after a form action can't
  * wipe a note the server refused, such as one past the rate limit. Once a

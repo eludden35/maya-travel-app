@@ -122,12 +122,13 @@ export default function PrivacyPolicyPage() {
             </strong>{" "}
             no matter what — this is the hard rule from{" "}
             <span className="font-mono text-xs text-ink">ADR 0002</span>. A
-            public trip shares its itinerary, posts, and photos at the
+            public trip shares its name, dates, description, and the posts its members make public at the
             visibility you set; it never shares the amounts.
           </p>
           <p>
-            Public trip posts and photos are visible per the trip&rsquo;s
-            visibility setting. Your follower and following lists are
+            Each post is visible to the people on the trip and to the audience
+            its author picks: just the trip, their followers, or everyone on
+            Jettison. Your follower and following lists are
             visible to anyone who can see your profile. Your handle and
             display name are public; your email is not.
           </p>
@@ -154,17 +155,11 @@ export default function PrivacyPolicyPage() {
               <strong className="font-medium text-ink">Resend</strong> —
               sign-in code emails, and notification emails later.
             </li>
-            <li>
-              <strong className="font-medium text-ink">
-                CSAM scanning vendor (TBD)
-              </strong>{" "}
-              — automated scanning of every uploaded image before review.
-            </li>
           </ul>
           <p>
-            The image moderation queue is staffed by Jettison employees and
-            contractors under NDA; reviewed images are not shared with any
-            third party except as required to fulfill a CSAM report.
+            Moderators see content that someone reported, who wrote it and who
+            reported it. We don&rsquo;t share it with anyone else unless the
+            law requires it.
           </p>
         </Section>
 

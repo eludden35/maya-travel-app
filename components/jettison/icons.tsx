@@ -128,3 +128,32 @@ export const GlobeIcon = (p: IconProps) => (
     <path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />
   </Glyph>
 );
+
+export const PhotoIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M4 17l5-4.5 3.5 3L16 12l4.5 4" />
+  </Glyph>
+);
+
+export const SendIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
+  </Glyph>
+);
+
+export const PeopleIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="9" cy="9" r="3" />
+    <path d="M3 19c1-3 3.5-4 6-4s5 1 6 4" />
+    <circle cx="17" cy="8" r="2.5" />
+    <path d="M15.5 14c2.5-.6 4.5.6 5.5 3" />
+  </Glyph>
+);
+
+export const FlagIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M6 4v16M6 5h12l-3 3 3 3H6" />
+  </Glyph>
+);

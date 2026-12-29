@@ -33,7 +33,7 @@ import {
 } from "@/lib/trip-money";
 
 /** `name` is what the form calls them ("You"); `face` is who the avatar shows. */
-export type SheetMember = { id: string; name: string; face?: string };
+export type SheetMember = { id: string; name: string; face?: string; photo?: string | null };
 
 export type ExpenseDraft = {
   payerId: string;
@@ -167,6 +167,8 @@ export function ExpenseForm({
     const member = members.find((m) => m.id === memberId);
     return member?.face ?? member?.name ?? "";
   };
+  const photoOf = (memberId: string) =>
+    members.find((member) => member.id === memberId)?.photo ?? null;
   const nameOf = (memberId: string) =>
     members.find((member) => member.id === memberId)?.name ?? "";
   const exactLine =
@@ -316,6 +318,7 @@ export function ExpenseForm({
             <Avatar
               id={payerId}
               name={faceName(payerId)}
+              src={photoOf(payerId)}
               size="xs"
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
             />
@@ -383,6 +386,7 @@ export function ExpenseForm({
                           <Avatar
                             id={member.id}
                             name={faceName(member.id)}
+                            src={photoOf(member.id)}
                             size="lg"
                             className={cx("ring-2", on ? "ring-ember" : "ring-hairline")}
                           />
@@ -424,7 +428,7 @@ export function ExpenseForm({
               <ul className="flex flex-col gap-2">
                 {members.map((member) => (
                   <li key={member.id} className="flex items-center gap-3">
-                    <Avatar id={member.id} name={faceName(member.id)} size="sm" />
+                    <Avatar id={member.id} name={faceName(member.id)} src={photoOf(member.id)} size="sm" />
                     <label
                       htmlFor={`${id}-share-${member.id}`}
                       className="min-w-0 flex-1 wrap-anywhere"

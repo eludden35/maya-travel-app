@@ -62,10 +62,10 @@ const APP_TABLES: TableNames[] = [
   "expenseShares",
   "settlements",
   "tripInvites",
+  "tripMoments",
   "tripPosts",
   "reports",
   "images",
-  "moderationDecisions",
 ];
 
 /**

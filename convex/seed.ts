@@ -170,6 +170,15 @@ export const run = internalMutation({
       },
       [bob],
     );
+    for (const moment of [
+      { title: "Ferry to Positano", date: "2027-06-10", time: "09:10", place: "Salerno pier" },
+      { title: "Villa check-in", date: "2027-06-10", time: "15:00", place: "Praiano" },
+      { title: "Path of the Gods", date: "2027-06-12", time: "07:30", place: "Bomerano", note: "Three hours. Start before the heat." },
+      { title: "Lemon tasting", date: "2027-06-13", place: "Minori" },
+      { title: "Rent scooters" },
+    ]) {
+      await ctx.db.insert("tripMoments", { tripId: amalfi, createdBy: alice, ...moment });
+    }
     for (let n = 26; n >= 1; n--) {
       await ctx.db.insert("tripPosts", {
         tripId: amalfi,

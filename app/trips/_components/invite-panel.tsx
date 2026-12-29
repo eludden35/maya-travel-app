@@ -8,7 +8,7 @@ import {
   revokeTripInviteAction,
   type InviteFormState,
 } from "@/app/_actions/trip-invites-actions";
-import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { ConfirmAction } from "@/app/_components/confirm-action";
 import {
   DEFAULT_INVITE_EXPIRY_DAYS,
   DEFAULT_INVITE_MAX_USES,

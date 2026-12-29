@@ -37,21 +37,18 @@ export const reportStatus = v.union(
   v.literal("resolved"),
   v.literal("dismissed"),
 );
-export const imageState = v.union(
-  v.literal("pending_media"),
-  v.literal("pending_review"),
-  v.literal("approved"),
-  v.literal("rejected"),
+export const reportTarget = v.union(
+  v.literal("trip_post"),
+  v.literal("profile"),
+  v.literal("trip"),
 );
-export const rejectionReason = v.union(
-  v.literal("nudity"),
-  v.literal("violence"),
-  v.literal("minors"),
-  v.literal("csam"),
-  v.literal("unrelated_to_trip"),
-  v.literal("spam"),
-  v.literal("other"),
+/** Who sees a post beyond the trip's own members (ADR 0004). */
+export const postAudience = v.union(
+  v.literal("trip"),
+  v.literal("followers"),
+  v.literal("public"),
 );
+export const imageUse = v.union(v.literal("avatar"), v.literal("cover"), v.literal("post"));
 
 export default defineSchema({
   /** One row per signed-in person. `email` is the verified sign-in address. */
@@ -71,6 +68,7 @@ export default defineSchema({
     bio: v.optional(v.string()),
     isModerator: v.boolean(),
     isDiscoverable: v.boolean(),
+    avatarImageId: v.optional(v.id("images")),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
@@ -137,6 +135,7 @@ export default defineSchema({
     vibes: v.optional(v.array(v.string())),
     /** The words on the trip's postage stamp; derived when unset. */
     stamp: v.optional(v.string()),
+    coverImageId: v.optional(v.id("images")),
     updatedAt: v.number(),
   }).index("by_organizer", ["organizerId"]),
 
@@ -198,12 +197,31 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_trip", ["tripId"]),
 
+  /** The itinerary. `date` is "yyyy-mm-dd" and `time` "hh:mm", local to the trip. */
+  tripMoments: defineTable({
+    tripId: v.id("trips"),
+    createdBy: v.id("users"),
+    title: v.string(),
+    date: v.optional(v.string()),
+    time: v.optional(v.string()),
+    place: v.optional(v.string()),
+    note: v.optional(v.string()),
+  }).index("by_trip", ["tripId"]),
+
+  /** Trip notes and photo postcards: a note is a post without photos. */
   tripPosts: defineTable({
     tripId: v.id("trips"),
     authorId: v.id("users"),
     body: v.string(),
+    /** Unset on posts from before audiences: the trip's members. */
+    audience: v.optional(postAudience),
+    /** Up to ten, in order. None makes it a note. */
+    photos: v.optional(v.array(v.object({ imageId: v.id("images"), alt: v.string() }))),
+    momentId: v.optional(v.id("tripMoments")),
     takenDownAt: v.optional(v.number()),
     takenDownBy: v.optional(v.id("users")),
+    /** Set while three or more reports on it are open. */
+    hiddenAt: v.optional(v.number()),
   })
     .index("by_trip", ["tripId"])
     .index("by_author", ["authorId"]),
@@ -215,7 +233,7 @@ export default defineSchema({
    */
   reports: defineTable({
     reporterId: v.optional(v.id("users")),
-    targetType: v.literal("trip_post"),
+    targetType: reportTarget,
     targetId: v.string(),
     tripId: v.optional(v.id("trips")),
     targetAuthorId: v.optional(v.id("users")),
@@ -234,16 +252,14 @@ export default defineSchema({
     .index("by_trip", ["tripId"]),
 
   /**
-   * Pre-moderated uploads (ADR 0002): EXIF is stripped before upload, and no
-   * one but the uploader and moderators can read an image until a moderator
-   * approves it.
+   * Photos (ADR 0004), stripped of EXIF before upload. `attached` once a
+   * post, a trip or a profile uses it; the rest are swept after a day.
    */
   images: defineTable({
     uploaderId: v.id("users"),
     storageId: v.id("_storage"),
-    state: imageState,
-    intendedUse: v.union(v.literal("avatar"), v.literal("post")),
-    rejectionReason: v.optional(rejectionReason),
+    use: imageUse,
+    attached: v.boolean(),
     bytes: v.number(),
     width: v.optional(v.number()),
     height: v.optional(v.number()),
@@ -252,19 +268,8 @@ export default defineSchema({
       v.literal("image/webp"),
       v.literal("image/png"),
     ),
-    reviewedAt: v.optional(v.number()),
-    reviewedBy: v.optional(v.id("users")),
   })
     .index("by_uploader", ["uploaderId"])
-    .index("by_state", ["state"]),
-
-  moderationDecisions: defineTable({
-    imageId: v.id("images"),
-    verdict: v.union(v.literal("approve"), v.literal("reject")),
-    rejectionReason: v.optional(rejectionReason),
-    notes: v.optional(v.string()),
-    reviewerKind: v.union(v.literal("human"), v.literal("system")),
-    reviewerId: v.optional(v.id("users")),
-    confidence: v.optional(v.number()),
-  }).index("by_image", ["imageId"]),
+    .index("by_storage", ["storageId"])
+    .index("by_attached", ["attached"]),
 });

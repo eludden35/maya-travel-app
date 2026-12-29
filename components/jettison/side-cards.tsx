@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/jettison/avatar";
 import { JtsnPostmark } from "@/components/jettison/jtsn-stamp";
+import { TripCover } from "@/components/jettison/trip-cover";
+import { formatTripDates } from "@/lib/trip-dates";
+import type { TripCard } from "@/lib/trips";
 import type { ProfileRow } from "@/lib/profiles";
 
 /** The cards in the side column. */
@@ -37,7 +40,7 @@ export function ProfileSummary({
   return (
     <section aria-label="Your profile" className="rounded-xl border border-hairline bg-paper p-4">
       <Link href={`/profile/${profile.handle}`} className="group flex items-center gap-3">
-        <Avatar id={profile.id} name={profile.display_name} size="lg" />
+        <Avatar id={profile.id} name={profile.display_name} src={profile.avatar_url} size="lg" />
         <span className="min-w-0">
           <span className="block truncate font-medium text-ink group-hover:text-ember">
             {profile.display_name}
@@ -76,6 +79,43 @@ export function Stats({
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The viewer's next few trips, one line each. */
+export function UpcomingTrips({ trips }: { trips: TripCard[] }) {
+  return (
+    <SideCard id="upcoming-trips" title="Coming up">
+      {trips.length === 0 ? (
+        <p className="text-sm text-secondary">Nothing on the calendar yet.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {trips.map((trip) => (
+            <li key={trip.id}>
+              <Link href={`/trips/${trip.id}`} className="group flex min-h-14 items-center gap-3 py-1.5">
+                <span className="h-11 w-14 shrink-0 overflow-hidden rounded-md">
+                  <TripCover tripId={trip.id} src={trip.cover_url} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember">
+                    {trip.name}
+                  </span>
+                  <span className="block truncate text-xs text-secondary">
+                    {formatTripDates(trip.start_date, trip.end_date)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link
+        href="/trips"
+        className="inline-flex min-h-11 items-center text-sm text-ink underline decoration-ember underline-offset-4 hover:text-ember"
+      >
+        View all trips
+      </Link>
+    </SideCard>
   );
 }
 

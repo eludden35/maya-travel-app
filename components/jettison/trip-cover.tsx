@@ -11,19 +11,32 @@ const SCENES = [
 ] as const;
 
 /**
- * A trip's cover. Until trips have photos (phase 2) it's a small landscape in
- * the palette, picked from the trip's id. Decorative.
+ * A trip's cover: its photo, or a small landscape in the palette, picked from
+ * the trip's id. Decorative.
  */
 export function TripCover({
   tripId,
+  src,
   wide = false,
   className,
 }: {
   tripId: string;
+  src: string | null;
   /** A panorama, for a banner. */
   wide?: boolean;
   className?: string;
 }) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- already sized on upload
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className={cx("block h-full w-full object-cover", className)}
+      />
+    );
+  }
   const [sky, sun, far, near] = SCENES[pickFrom(tripId, SCENES.length)]!;
   const left = pickFrom(`${tripId}x`, 2) === 0;
   if (wide) {

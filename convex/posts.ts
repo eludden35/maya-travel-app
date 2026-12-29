@@ -1,94 +1,183 @@
 import { v } from "convex/values";
 
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
-import { callerIsModerator, currentUserId, profileOf } from "./lib/auth";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import { currentUserId } from "./lib/auth";
+import { claimImage } from "./lib/media";
+import { hiddenPeople } from "./lib/people";
+import { canSeePost, deletePost, postRow, toPostRow } from "./lib/posts";
 import { consumeRateLimit } from "./lib/rateLimit";
-import { cleanMultilineText, isValidMultilineText } from "./lib/text";
-import { isTripMember, iso, normalizeId } from "./lib/trips";
-import { reportReason, reportStatus } from "./schema";
+import { fileReport, refreshHidden } from "./lib/reports";
+import { charLength, cleanMultilineText, hasControlChars, isValidMultilineText, trimLine } from "./lib/text";
+import { isTripMember, normalizeId } from "./lib/trips";
+import { postAudience } from "./schema";
 
 /**
- * In-trip posts and their reports. Posts are members-only. A taken-down
- * post stays visible to its author only. Moderators decide reports.
+ * Posts: trip notes and photo postcards, one table (ADR 0004). Who may read
+ * one is decided in one place, `canSeePost` (convex/lib/posts.ts).
  */
 
-const REPORT_REASONS = ["harassment", "hate", "private_info", "sexual", "spam", "other"] as const;
+const MAX_PHOTOS = 10;
+const CAPTION_MAX = 220;
+const NOTE_MAX = 2000;
+const ALT_MAX = 250;
 
+/**
+ * A trip's posts, newest first: all of them for its members, and on a public
+ * trip the ones shared more widely for anyone signed in.
+ */
 export const tripPosts = query({
   args: {
     tripId: v.string(),
     before: v.optional(v.union(v.string(), v.null())),
     limit: v.optional(v.number()),
   },
-  returns: v.array(
-    v.object({
-      id: v.string(),
-      author_id: v.string(),
-      author_handle: v.string(),
-      author_display_name: v.string(),
-      body: v.string(),
-      created_at: v.string(),
-      is_own: v.boolean(),
-      taken_down: v.boolean(),
-      reported_by_me: v.boolean(),
-    }),
-  ),
+  returns: v.array(postRow),
   handler: async (ctx, args) => {
     const userId = await currentUserId(ctx);
     const tripId = normalizeId(ctx, "trips", args.tripId);
-    if (tripId === null || !(await isTripMember(ctx, tripId, userId))) return [];
-    const limit = Math.min(Math.max(Math.trunc(args.limit ?? 50), 1), 100);
+    if (userId === null || tripId === null) return [];
+    const open = (await ctx.db.get(tripId))?.visibility === "public";
+    if (!open && !(await isTripMember(ctx, tripId, userId))) return [];
+    const limit = clamp(args.limit ?? 50, 100);
 
-    let cursor: Doc<"tripPosts"> | null = null;
+    let before = Infinity;
     if (args.before) {
       const beforeId = normalizeId(ctx, "tripPosts", args.before);
-      cursor = beforeId ? await ctx.db.get(beforeId) : null;
+      const cursor = beforeId ? await ctx.db.get(beforeId) : null;
       if (cursor === null || cursor.tripId !== tripId) return [];
+      before = cursor._creationTime;
     }
-    const since = cursor;
-    const posts = ctx.db
-      .query("tripPosts")
-      .withIndex("by_trip", (q) =>
-        since === null
-          ? q.eq("tripId", tripId)
-          : q.eq("tripId", tripId).lt("_creationTime", since._creationTime),
-      )
-      .order("desc");
-
     const rows = [];
-    for await (const post of posts) {
-      if (rows.length >= limit) break;
-      if (post.takenDownAt !== undefined && post.authorId !== userId) continue;
-      const author = await profileOf(ctx, post.authorId);
-      if (author === null) continue;
-      const reported =
-        userId === null
-          ? null
-          : await ctx.db
-              .query("reports")
-              .withIndex("by_reporter_target", (q) =>
-                q.eq("reporterId", userId).eq("targetType", "trip_post").eq("targetId", post._id),
-              )
-              .first();
-      rows.push({
-        id: post._id as string,
-        author_id: post.authorId as string,
-        author_handle: author.handle,
-        author_display_name: author.displayName,
-        body: post.body,
-        created_at: iso(post._creationTime),
-        is_own: post.authorId === userId,
-        taken_down: post.takenDownAt !== undefined,
-        reported_by_me: reported !== null,
-      });
+    let scanned = 0;
+    for await (const post of ctx.db
+      .query("tripPosts")
+      .withIndex("by_trip", (q) => q.eq("tripId", tripId).lt("_creationTime", before))
+      .order("desc")) {
+      if (rows.length >= limit || ++scanned > 500) break;
+      if (!(await canSeePost(ctx, post, userId))) continue;
+      const row = await toPostRow(ctx, post, userId);
+      if (row) rows.push(row);
     }
     return rows;
   },
 });
 
+const FEED_TRIPS = 100;
+const FEED_FOLLOWS = 200;
+
+/**
+ * The caller's feed, newest first: posts from their trips and from people
+ * they follow, without anyone blocked (either way) or muted. `next` is the
+ * cursor for the page after, or `null` at the end; a page can be short, or
+ * empty, and still have a next one.
+ */
+export const feed = query({
+  args: { before: v.optional(v.union(v.number(), v.null())), limit: v.optional(v.number()) },
+  returns: v.object({ posts: v.array(postRow), next: v.union(v.number(), v.null()) }),
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    if (userId === null) return { posts: [], next: null };
+    const limit = clamp(args.limit ?? 15, 50);
+    const before = args.before ?? Infinity;
+
+    const [memberships, following, hidden] = await Promise.all([
+      ctx.db
+        .query("tripMembers")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .order("desc")
+        .take(FEED_TRIPS),
+      ctx.db
+        .query("follows")
+        .withIndex("by_follower_followee", (q) => q.eq("followerId", userId))
+        .take(FEED_FOLLOWS),
+      hiddenPeople(ctx, userId),
+    ]);
+    const sources = await Promise.all([
+      ...memberships.map((m) =>
+        ctx.db
+          .query("tripPosts")
+          .withIndex("by_trip", (q) => q.eq("tripId", m.tripId).lt("_creationTime", before))
+          .order("desc")
+          .take(limit),
+      ),
+      ...following.map((f) => byAuthorBefore(ctx, f.followeeId, before).take(limit)),
+      byAuthorBefore(ctx, userId, before).take(limit),
+    ]);
+    // Past the oldest row of a source cut off at `limit`, rows may be missing.
+    const horizon = Math.max(
+      0,
+      ...sources.filter((s) => s.length === limit).map((s) => s.at(-1)!._creationTime),
+    );
+    const candidates = new Map<Id<"tripPosts">, Doc<"tripPosts">>();
+    for (const post of sources.flat()) {
+      if (post._creationTime >= horizon && !hidden.has(post.authorId)) candidates.set(post._id, post);
+    }
+    const posts = [];
+    for (const post of [...candidates.values()].sort((a, b) => b._creationTime - a._creationTime)) {
+      if (!(await canSeePost(ctx, post, userId))) continue;
+      const row = await toPostRow(ctx, post, userId);
+      if (row === null) continue;
+      posts.push(row);
+      if (posts.length === limit) return { posts, next: post._creationTime };
+    }
+    return { posts, next: horizon > 0 ? horizon : null };
+  },
+});
+
+function byAuthorBefore(ctx: QueryCtx, authorId: Id<"users">, before: number) {
+  return ctx.db
+    .query("tripPosts")
+    .withIndex("by_author", (q) => q.eq("authorId", authorId).lt("_creationTime", before))
+    .order("desc");
+}
+
+/** Someone's posts, as far as the caller may see them (at most 24). */
+export const byAuthor = query({
+  args: { profileId: v.string() },
+  returns: v.array(postRow),
+  handler: async (ctx, args) => {
+    const viewerId = await currentUserId(ctx);
+    const authorId = normalizeId(ctx, "users", args.profileId);
+    if (viewerId === null || authorId === null) return [];
+    if (viewerId !== authorId && (await hiddenPeople(ctx, viewerId)).has(authorId)) return [];
+    const rows = [];
+    for (const post of await byAuthorBefore(ctx, authorId, Infinity).take(200)) {
+      if (rows.length >= 24) break;
+      if (!(await canSeePost(ctx, post, viewerId))) continue;
+      const row = await toPostRow(ctx, post, viewerId);
+      if (row) rows.push(row);
+    }
+    return rows;
+  },
+});
+
+/** One post, or `null` when it doesn't exist or the caller may not see it. */
+export const get = query({
+  args: { postId: v.string() },
+  returns: v.union(postRow, v.null()),
+  handler: async (ctx, args) => {
+    const userId = await currentUserId(ctx);
+    const postId = normalizeId(ctx, "tripPosts", args.postId);
+    const post = postId ? await ctx.db.get(postId) : null;
+    if (userId === null || post === null || !(await canSeePost(ctx, post, userId))) return null;
+    return await toPostRow(ctx, post, userId);
+  },
+});
+
+/**
+ * Post in a trip the caller belongs to: a note (text, up to 2,000
+ * characters) or, with photos, a postcard (a caption of up to 220). Only a
+ * public trip can have public posts.
+ */
 export const create = mutation({
-  args: { tripId: v.string(), body: v.string() },
+  args: {
+    tripId: v.string(),
+    body: v.string(),
+    audience: v.optional(postAudience),
+    photos: v.optional(v.array(v.object({ imageId: v.string(), alt: v.string() }))),
+    momentId: v.optional(v.union(v.string(), v.null())),
+  },
   returns: v.object({ status: v.string(), postId: v.union(v.string(), v.null()) }),
   handler: async (ctx, args) => {
     const fail = (status: string) => ({ status, postId: null });
@@ -96,11 +185,46 @@ export const create = mutation({
     if (userId === null) return fail("unauthorized");
     const tripId = normalizeId(ctx, "trips", args.tripId);
     if (tripId === null || !(await isTripMember(ctx, tripId, userId))) return fail("not_found");
+    const photos = args.photos ?? [];
     const body = cleanMultilineText(args.body);
-    if (!isValidMultilineText(body, 2000)) return fail("invalid_body");
+    if (!isValidMultilineText(body, photos.length > 0 ? CAPTION_MAX : NOTE_MAX)) {
+      return fail("invalid_body");
+    }
+    if (photos.length > MAX_PHOTOS) return fail("too_many_photos");
+    const alts = photos.map((photo) => trimLine(photo.alt));
+    if (alts.some((alt) => charLength(alt) > ALT_MAX || hasControlChars(alt))) return fail("invalid_alt");
+    const audience = args.audience ?? "trip";
+    if (audience === "public" && (await ctx.db.get(tripId))?.visibility !== "public") {
+      return fail("trip_not_public");
+    }
+    let momentId: Id<"tripMoments"> | undefined;
+    if (args.momentId) {
+      const id = normalizeId(ctx, "tripMoments", args.momentId);
+      const moment = id ? await ctx.db.get(id) : null;
+      if (moment?.tripId !== tripId) return fail("invalid_moment");
+      momentId = moment._id;
+    }
     if ((await consumeRateLimit(ctx, userId, "post")) > 0) return fail("rate_limited");
     if ((await consumeRateLimit(ctx, userId, "post_daily")) > 0) return fail("rate_limited");
-    const postId = await ctx.db.insert("tripPosts", { tripId, authorId: userId, body });
+
+    const claimed = [];
+    for (const [i, photo] of photos.entries()) {
+      const imageId = await claimImage(ctx, userId, photo.imageId, "post");
+      if (imageId === null) {
+        // Nothing half-made: give back the ones already claimed.
+        for (const { imageId: id } of claimed) await ctx.db.patch(id, { attached: false });
+        return fail("invalid_photo");
+      }
+      claimed.push({ imageId, alt: alts[i]! });
+    }
+    const postId = await ctx.db.insert("tripPosts", {
+      tripId,
+      authorId: userId,
+      body,
+      audience,
+      photos: claimed.length > 0 ? claimed : undefined,
+      momentId,
+    });
     return { status: "ok", postId };
   },
 });
@@ -114,15 +238,10 @@ export const remove = mutation({
     if (userId === null) return "unauthorized";
     const postId = normalizeId(ctx, "tripPosts", args.postId);
     const post = postId ? await ctx.db.get(postId) : null;
-    if (post === null) return "not_found";
-    if (post.authorId === userId) {
-      await ctx.db.delete(post._id);
-      return "ok";
-    }
-    if ((await isTripMember(ctx, post.tripId, userId)) && post.takenDownAt === undefined) {
-      return "forbidden";
-    }
-    return "not_found";
+    if (post === null || !(await canSeePost(ctx, post, userId))) return "not_found";
+    if (post.authorId !== userId) return "forbidden";
+    await deletePost(ctx, post);
+    return "ok";
   },
 });
 
@@ -136,168 +255,25 @@ export const report = mutation({
     const post = postId ? await ctx.db.get(postId) : null;
     if (post === null) return "not_found";
     if (post.authorId === userId) return "own_post";
-    if (!(await isTripMember(ctx, post.tripId, userId)) || post.takenDownAt !== undefined) {
-      return "not_found";
-    }
-    const reason = REPORT_REASONS.find((r) => r === args.reason);
-    if (reason === undefined) return "invalid_reason";
-    const note = cleanMultilineText(args.note) || null;
-    if (note !== null && !isValidMultilineText(note, 500)) return "invalid_note";
-    const existing = await ctx.db
-      .query("reports")
-      .withIndex("by_reporter_target", (q) =>
-        q.eq("reporterId", userId).eq("targetType", "trip_post").eq("targetId", post._id),
-      )
-      .first();
-    if (existing !== null) return "already_reported";
-    if ((await consumeRateLimit(ctx, userId, "report")) > 0) return "rate_limited";
-    await ctx.db.insert("reports", {
-      reporterId: userId,
-      targetType: "trip_post",
-      targetId: post._id,
-      tripId: post.tripId,
-      targetAuthorId: post.authorId,
-      reportedText: post.body,
-      reason,
-      note: note ?? undefined,
-      status: "open",
-    });
-    return "ok";
-  },
-});
-
-const reportRow = v.object({
-  id: v.string(),
-  created_at: v.string(),
-  reason: reportReason,
-  note: v.union(v.string(), v.null()),
-  status: reportStatus,
-  target_type: v.literal("trip_post"),
-  target_id: v.string(),
-  target_state: v.union(v.literal("deleted"), v.literal("taken_down"), v.literal("up")),
-  reported_text: v.string(),
-  trip_id: v.union(v.string(), v.null()),
-  trip_name: v.union(v.string(), v.null()),
-  author_handle: v.union(v.string(), v.null()),
-  author_display_name: v.union(v.string(), v.null()),
-  reporter_handle: v.union(v.string(), v.null()),
-  reporter_display_name: v.union(v.string(), v.null()),
-  decided_at: v.union(v.string(), v.null()),
-  decided_by_handle: v.union(v.string(), v.null()),
-  decision_note: v.union(v.string(), v.null()),
-});
-
-/** The moderation queue: open reports oldest first, or decided ones newest first. */
-export const listReports = query({
-  args: { open: v.boolean(), limit: v.optional(v.number()) },
-  returns: v.array(reportRow),
-  handler: async (ctx, args) => {
-    if (!(await callerIsModerator(ctx))) return [];
-    const limit = Math.min(Math.max(Math.trunc(args.limit ?? 50), 1), 200);
-    const reports = args.open
-      ? await ctx.db
-          .query("reports")
-          .withIndex("by_status", (q) => q.eq("status", "open"))
-          .order("asc")
-          .take(limit)
-      : await ctx.db
-          .query("reports")
-          .withIndex("by_decided_at", (q) => q.gt("decidedAt", 0))
-          .order("desc")
-          .take(limit);
-
-    return await Promise.all(
-      reports.map(async (r) => {
-        const postId = normalizeId(ctx, "tripPosts", r.targetId);
-        const [post, trip, author, reporter, decider] = await Promise.all([
-          postId ? ctx.db.get(postId) : null,
-          r.tripId ? ctx.db.get(r.tripId) : null,
-          r.targetAuthorId ? profileOf(ctx, r.targetAuthorId) : null,
-          r.reporterId ? profileOf(ctx, r.reporterId) : null,
-          r.decidedBy ? profileOf(ctx, r.decidedBy) : null,
-        ]);
-        return {
-          id: r._id as string,
-          created_at: iso(r._creationTime),
-          reason: r.reason,
-          note: r.note ?? null,
-          status: r.status,
-          target_type: r.targetType,
-          target_id: r.targetId,
-          target_state:
-            post === null
-              ? ("deleted" as const)
-              : post.takenDownAt !== undefined
-                ? ("taken_down" as const)
-                : ("up" as const),
-          reported_text: r.reportedText,
-          trip_id: (r.tripId as string | undefined) ?? null,
-          trip_name: trip?.name ?? null,
-          author_handle: author?.handle ?? null,
-          author_display_name: author?.displayName ?? null,
-          reporter_handle: reporter?.handle ?? null,
-          reporter_display_name: reporter?.displayName ?? null,
-          decided_at: r.decidedAt === undefined ? null : iso(r.decidedAt),
-          decided_by_handle: decider?.handle ?? null,
-          decision_note: r.decisionNote ?? null,
-        };
-      }),
+    if (!(await canSeePost(ctx, post, userId))) return "not_found";
+    const status = await fileReport(
+      ctx,
+      userId,
+      {
+        targetType: "trip_post",
+        targetId: post._id,
+        tripId: post.tripId,
+        authorId: post.authorId,
+        text: post.body,
+      },
+      args.reason,
+      args.note,
     );
+    if (status === "ok") await refreshHidden(ctx, post._id);
+    return status;
   },
 });
 
-/** Open reports waiting for a moderator. Zero for everyone else. */
-export const countOpenReports = query({
-  args: {},
-  returns: v.number(),
-  handler: async (ctx) => {
-    if (!(await callerIsModerator(ctx))) return 0;
-    const open = await ctx.db
-      .query("reports")
-      .withIndex("by_status", (q) => q.eq("status", "open"))
-      .take(1000);
-    return open.length;
-  },
-});
-
-/**
- * Dismiss a report, or resolve it: take the post down and close every open
- * report on it. Moderators only; to anyone else reports don't exist.
- */
-export const decideReport = mutation({
-  args: { reportId: v.string(), decision: v.string(), note: v.optional(v.union(v.string(), v.null())) },
-  returns: v.string(),
-  handler: async (ctx, args) => {
-    const userId = await currentUserId(ctx);
-    if (userId === null) return "unauthorized";
-    if (!(await callerIsModerator(ctx))) return "not_found";
-    if (args.decision !== "resolve" && args.decision !== "dismiss") return "invalid_decision";
-    const note = cleanMultilineText(args.note) || null;
-    if (note !== null && !isValidMultilineText(note, 1000)) return "invalid_note";
-    const reportId = normalizeId(ctx, "reports", args.reportId);
-    const target = reportId ? await ctx.db.get(reportId) : null;
-    if (target === null) return "not_found";
-    if (target.status !== "open") return "already_decided";
-
-    const now = Date.now();
-    const decided = { decidedBy: userId, decidedAt: now, decisionNote: note ?? undefined };
-    if (args.decision === "dismiss") {
-      await ctx.db.patch(target._id, { status: "dismissed", ...decided });
-      return "ok";
-    }
-    const postId = normalizeId(ctx, "tripPosts", target.targetId);
-    const post = postId ? await ctx.db.get(postId) : null;
-    if (post !== null && post.takenDownAt === undefined) {
-      await ctx.db.patch(post._id, { takenDownAt: now, takenDownBy: userId });
-    }
-    for (const open of await ctx.db
-      .query("reports")
-      .withIndex("by_target_status", (q) =>
-        q.eq("targetType", target.targetType).eq("targetId", target.targetId).eq("status", "open"),
-      )
-      .take(1000)) {
-      await ctx.db.patch(open._id, { status: "resolved", ...decided });
-    }
-    return "ok";
-  },
-});
+function clamp(limit: number, max: number): number {
+  return Math.min(Math.max(Math.trunc(limit), 1), max);
+}

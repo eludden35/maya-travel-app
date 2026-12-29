@@ -17,6 +17,8 @@ import {
   TRIP_STAMP_MAX,
   TRIP_VIBES,
   TRIP_VIBES_MAX,
+  TRIP_VISIBILITIES,
+  type TripDetails,
 } from "@/lib/trip-fields";
 
 export type TripFormValues = {
@@ -28,6 +30,7 @@ export type TripFormValues = {
   destination: string;
   vibes: string[];
   stamp: string;
+  visibility: TripDetails["visibility"];
 };
 
 const FIELD =
@@ -77,7 +80,7 @@ export function TripForm({
   const formError = state.error && !state.error.field ? state.error.message : null;
 
   const update =
-    (field: Exclude<keyof TripFormValues, "vibes">) =>
+    (field: Exclude<keyof TripFormValues, "vibes" | "visibility">) =>
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setValues((current) => ({ ...current, [field]: event.target.value }));
 
@@ -334,6 +337,32 @@ export function TripForm({
           </span>
         )}
       </div>
+
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="mb-2 text-sm text-secondary">Who can see this trip</legend>
+        {TRIP_VISIBILITIES.map(({ value, label, hint }) => (
+          <label
+            key={value}
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-hairline bg-paper px-3 py-2 has-checked:border-ember has-checked:bg-ember-soft has-focus-visible:outline-2 has-focus-visible:outline-ember"
+          >
+            <input
+              type="radio"
+              name="visibility"
+              value={value}
+              checked={values.visibility === value}
+              onChange={() => setValues((current) => ({ ...current, visibility: value }))}
+              className="size-4 shrink-0 accent-ember"
+            />
+            <span>
+              <span className="block text-sm font-medium text-ink">{label}</span>
+              <span className="block text-xs text-secondary">{hint}</span>
+            </span>
+          </label>
+        ))}
+        <p className="text-xs text-secondary">
+          Whatever you pick, only the people going see who&apos;s going, the itinerary and the money.
+        </p>
+      </fieldset>
 
       <div className="sticky bottom-(--tab-bar) lg:bottom-0 -mx-5 sm:-mx-7 flex flex-col gap-3 border-t border-hairline bg-paper/95 px-5 sm:px-7 py-3 backdrop-blur-sm">
         {formError ? (

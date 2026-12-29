@@ -56,7 +56,7 @@ async function joinFromLink(
   return page;
 }
 
-async function openTab(page: Page, name: "Money" | "Notes" | "Members") {
+async function openTab(page: Page, name: "Money" | "Posts" | "Members") {
   await page
     .getByRole("navigation", { name: "Trip sections" })
     .getByRole("link", { name })

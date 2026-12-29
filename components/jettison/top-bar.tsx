@@ -15,6 +15,7 @@ export function TopBar({ profile }: { profile: ProfileRow }) {
       <AccountMenu
         id={profile.id}
         name={profile.display_name}
+        avatarUrl={profile.avatar_url}
         handle={profile.handle}
         isModerator={profile.is_moderator}
       />

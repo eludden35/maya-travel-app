@@ -8,7 +8,7 @@ import {
   voidPaymentAction,
 } from "@/app/_actions/trip-money-actions";
 import { PostTime } from "@/app/_components/post-time";
-import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { ConfirmAction } from "@/app/_components/confirm-action";
 import { BigMoney } from "@/app/trips/_components/big-money";
 import {
   BIG_ACTION,
@@ -197,6 +197,7 @@ export function toSheetMembers(
     id: member.profile_id,
     name: member.profile_id === viewerId ? "You" : member.display_name,
     face: member.display_name,
+    photo: member.avatar_url,
   }));
 }
 
@@ -420,7 +421,7 @@ function SettleUp({
               className="flex flex-col gap-3 rounded-xl bg-card/60 p-4"
             >
               <div className="flex items-center gap-3">
-                <Avatar id={payment.from} name={from.name} />
+                <Avatar id={payment.from} name={from.name} src={from.photo ?? null} />
                 <span className="min-w-0 wrap-anywhere">{line}</span>
                 <span aria-hidden="true" className={LEADER} />
                 <span className="shrink-0 font-mono tabular-nums text-ink">{amount}</span>

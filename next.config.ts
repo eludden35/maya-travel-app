@@ -60,6 +60,8 @@ const nextConfig: NextConfig = {
   // coding agent starts it, which dirties the tree in every agent session.
   // AGENTS.md is written by hand here and points at the bundled docs itself.
   agentRules: false,
+  // One photo at a time, already shrunk in the browser (photo-upload.ts).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
