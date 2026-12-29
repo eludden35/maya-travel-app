@@ -6,7 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { MoneySheet } from "@/app/trips/_components/money-sheet";
 import { DecisionForm, OptionForm } from "@/app/trips/_components/plan/forms";
-import { OptionCard, PriceLine, SPRING } from "@/app/trips/_components/plan/option";
+import { OptionCard, PriceLine, SPRING, RideLine } from "@/app/trips/_components/plan/option";
 import { usePlan } from "@/app/trips/_components/plan/use-plan";
 import { Avatar } from "@/components/jettison/avatar";
 import { CheckIcon, DownIcon, OutLinkIcon, PlusIcon } from "@/components/jettison/icons";
@@ -124,6 +124,7 @@ function LockedTicket({ decision }: { decision: Decision }) {
         <p className="font-mono text-xs tracking-wider text-secondary uppercase">The plan</p>
         <h4 className="font-display text-2xl leading-tight break-words text-ink">{chosen.title}</h4>
         <PriceLine option={chosen} decision={decision} />
+        <RideLine option={chosen} decision={decision} />
         {chosen.url ? (
           <a
             href={chosen.url}

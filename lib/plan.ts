@@ -3,6 +3,7 @@ import "server-only";
 import { fetchAction } from "convex/nextjs";
 
 import { api } from "@/convex/_generated/api";
+import { findAirport, type Airport } from "@/lib/airports";
 import { convexAuthNextjsAccessToken, convexUrl } from "@/lib/convex/auth";
 import { readQuery, runMutation } from "@/lib/convex/server";
 import type { Board, PlanOp } from "@/lib/plan-types";
@@ -21,13 +22,26 @@ const OPS = {
   reopen: api.plan.reopen,
   setOut: api.plan.setOut,
   splitCost: api.plan.splitCost,
+  setTarget: api.flights.setTarget,
+  saveFlight: api.flights.saveFlight,
+  removeFlight: api.flights.removeFlight,
   planIdea: api.plan.planIdea,
   unplanIdea: api.plan.unplanIdea,
 } as const satisfies Record<PlanOp, unknown>;
 
 /** The trip's plan, or `null` unless the viewer is a member. */
 export async function getBoard(tripId: string): Promise<Board | null> {
-  return await readQuery(api.plan.board, { tripId }, "getBoard");
+  const board = await readQuery(api.plan.board, { tripId }, "getBoard");
+  if (board === null) return null;
+  // Names and places for the airports on this trip, so the browser never needs the whole list.
+  const codes = new Set<string | null | undefined>([board.flights?.target?.airport, board.viewer?.home_airport]);
+  for (const row of board.flights?.rows ?? []) codes.add(row.from).add(row.to);
+  const airports: Record<string, Airport> = {};
+  for (const code of codes) {
+    const airport = findAirport(code);
+    if (airport) airports[airport.code] = airport;
+  }
+  return { ...board, airports };
 }
 
 /**

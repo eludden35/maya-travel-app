@@ -23,6 +23,7 @@ import type * as joinRequests from "../joinRequests.js";
 import type * as places from "../places.js";
 import type * as plan from "../plan.js";
 import type * as planIdeas from "../planIdeas.js";
+import type * as flights from "../flights.js";
 import type * as lib_plan from "../lib/plan.js";
 import type * as images from "../images.js";
 import type * as invites from "../invites.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   places: typeof places;
   plan: typeof plan;
   planIdeas: typeof planIdeas;
+  flights: typeof flights;
   "lib/plan": typeof lib_plan;
   images: typeof images;
   invites: typeof invites;
