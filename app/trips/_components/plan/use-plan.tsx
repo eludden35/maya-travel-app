@@ -14,6 +14,8 @@ const POLL_MS = 2500;
 type Plan = {
   tripId: string;
   board: Board;
+  /** The day this page was made, "YYYY-MM-DD", for "in 3 days". */
+  today: string;
   currency: CurrencyCode;
   /** One write. A refusal is shown as a notice; the result says which. */
   act: (op: PlanOp, args: Record<string, unknown>) => Promise<PlanResult>;
@@ -58,7 +60,7 @@ function withAnswer(board: Board, optionId: string, level: Level | null): Board 
  * once, and picks up everyone else's every few seconds while the tab is
  * visible (ADR 0008).
  */
-export function PlanProvider({ tripId, initial, children }: { tripId: string; initial: Board; children: ReactNode }) {
+export function PlanProvider({ tripId, initial, today, children }: { tripId: string; initial: Board; today: string; children: ReactNode }) {
   const [board, setBoard] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [justLocked, setJustLocked] = useState<Plan["justLocked"]>(null);
@@ -133,6 +135,7 @@ export function PlanProvider({ tripId, initial, children }: { tripId: string; in
     () => ({
       tripId,
       board,
+      today,
       currency: isCurrencyCode(board.currency) ? board.currency : "USD",
       act,
       answer,
@@ -141,7 +144,7 @@ export function PlanProvider({ tripId, initial, children }: { tripId: string; in
       openId,
       setOpenId,
     }),
-    [tripId, board, act, answer, justLocked, openId],
+    [tripId, board, today, act, answer, justLocked, openId],
   );
 
   return (

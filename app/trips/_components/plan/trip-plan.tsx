@@ -23,5 +23,5 @@ export async function TripPlan({ tripId }: { tripId: string }) {
       </StateCard>
     );
   }
-  return <PlanBoard tripId={tripId} initial={board} />;
+  return <PlanBoard tripId={tripId} initial={board} today={new Date().toISOString().slice(0, 10)} />;
 }

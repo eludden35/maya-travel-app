@@ -72,6 +72,121 @@ export function dayRange(start: string | null, end: string | null): string | nul
   return start ? `From ${shortDay(start)}` : end ? `Until ${shortDay(end)}` : null;
 }
 
+/** Whole days from `today` to `date`, both "YYYY-MM-DD". Negative once it's past. */
+export function daysUntil(date: string, today: string): number {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "today", "tomorrow", "in 5 days", "3 days ago". */
+export function dueCopy(date: string, today: string): string {
+  const days = daysUntil(date, today);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+const answeredBy = (decision: Decision, userId: string) =>
+  decision.options.some((o) => o.answers.love.includes(userId) || o.answers.fine.includes(userId) || o.answers.no.includes(userId));
+
+/** How many members have answered anything on a decision. */
+export function answeredCount(decision: Decision, board: Board): number {
+  return board.members.filter((m) => answeredBy(decision, m.id)).length;
+}
+
+export type NextStep = {
+  kind: "start" | "add_option" | "answer" | "lock" | "wait" | "done" | "idle";
+  title: string;
+  detail: string;
+  /** The button, when there's something to tap. */
+  cta: string | null;
+  decisionId: string | null;
+};
+
+/**
+ * The one thing this person should do next, so nobody has to work out where
+ * the plan stands. Their own answers come first; planners then get what's
+ * ready to lock.
+ */
+export function nextStep(board: Board, today: string): NextStep {
+  const me = board.viewer.id;
+  const open = board.decisions.filter((d) => d.status === "open" && d.kind !== "activity");
+  const byDue = [...open].sort((a, b) => (a.decide_by ?? "9999").localeCompare(b.decide_by ?? "9999"));
+  const due = (d: Decision) => (d.decide_by ? ` Decide by ${shortDay(d.decide_by)}, ${dueCopy(d.decide_by, today)}.` : "");
+
+  const mine = byDue.find((d) => d.options.length > 0 && !answeredBy(d, me));
+  if (mine) {
+    const n = mine.options.length;
+    return {
+      kind: "answer",
+      title: `Say what you'd like: ${mine.title}`,
+      detail: `${n} ${n === 1 ? "option" : "options"} to look at. A tap on each is enough.${due(mine)}`,
+      cta: "Have your say",
+      decisionId: mine.id,
+    };
+  }
+  if (board.viewer.can_lock) {
+    const ready = byDue.find(
+      (d) => d.suggested_option_id !== null && (answeredCount(d, board) === board.members.length || (d.decide_by !== null && daysUntil(d.decide_by, today) <= 0)),
+    );
+    if (ready) {
+      const pick = ready.options.find((o) => o.id === ready.suggested_option_id);
+      return {
+        kind: "lock",
+        title: `Ready to lock: ${ready.title}`,
+        detail:
+          answeredCount(ready, board) === board.members.length
+            ? `Everyone has answered. ${pick?.title ?? "One option"} is leading.`
+            : `The decide-by date has come. ${pick?.title ?? "One option"} is leading.`,
+        cta: "Review and lock",
+        decisionId: ready.id,
+      };
+    }
+  }
+  const bare = byDue.find((d) => d.options.length === 0);
+  if (bare) {
+    return {
+      kind: "add_option",
+      title: `Add the first option: ${bare.title}`,
+      detail: `Paste a link or type a name. Anyone on the trip can add one.${due(bare)}`,
+      cta: "Add the first one",
+      decisionId: bare.id,
+    };
+  }
+  if (open.length > 0) {
+    const waiting = open[0]!;
+    const left = board.members.length - answeredCount(waiting, board);
+    return {
+      kind: "wait",
+      title: "You're caught up",
+      detail:
+        left > 0
+          ? `Waiting on ${left} ${left === 1 ? "person" : "people"} for ${waiting.title}.${due(waiting)}`
+          : `${waiting.title} is waiting on the organizer or a planner to lock it.`,
+      cta: null,
+      decisionId: waiting.id,
+    };
+  }
+  if (board.decisions.some((d) => d.status === "decided")) {
+    return { kind: "done", title: "Everything is decided", detail: "The plan is set. Anyone can still do their own thing.", cta: null, decisionId: null };
+  }
+  return board.viewer.can_lock
+    ? { kind: "start", title: "Start with where to stay", detail: "Open a decision, add a few places, and let everyone weigh in.", cta: null, decisionId: null }
+    : { kind: "idle", title: "Nothing to decide yet", detail: "When the organizer or a planner opens a decision, it shows up here.", cta: null, decisionId: null };
+}
+
+/** How far along one part of the plan is. */
+export function areaProgress(board: Board, kind: Decision["kind"]): { done: number; total: number } {
+  const decisions = board.decisions.filter((d) => d.kind === kind);
+  return { done: decisions.filter((d) => d.status === "decided").length, total: decisions.length };
+}
+
+/** Of the decisions with something to answer, how many this person has answered. */
+export function myProgress(board: Board): { done: number; total: number } {
+  const asked = board.decisions.filter((d) => d.kind !== "activity" && d.options.length > 0);
+  return { done: asked.filter((d) => d.status === "decided" || answeredBy(d, board.viewer.id)).length, total: asked.length };
+}
+
 /** People going with a locked decision: everyone who hasn't stepped out. */
 export function goingCount(board: Board, decision: Decision): number {
   return Math.max(1, board.members.length - decision.out.length);

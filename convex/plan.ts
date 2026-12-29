@@ -277,6 +277,43 @@ export const updateDecision = mutation({
   },
 });
 
+/** How long before a decide-by date the people who haven't answered hear about it. */
+const NUDGE_DAYS = 2;
+
+/**
+ * Once per decision, as its decide-by date comes up, tell the members who
+ * haven't answered anything on it. Run hourly by `crons.ts`. A decision with
+ * nothing to answer yet waits for its first option.
+ */
+export const nudge = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const soon = new Date(Date.now() + NUDGE_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const due = await ctx.db
+      .query("planDecisions")
+      .withIndex("by_status_decideBy", (q) => q.eq("status", "open").gt("decideBy", "").lte("decideBy", soon))
+      .take(200);
+    let told = 0;
+    for (const decision of due) {
+      if (decision.nudgedAt !== undefined) continue;
+      if ((await optionsOf(ctx, decision._id)).length === 0) continue;
+      const answers = await ctx.db
+        .query("planAnswers")
+        .withIndex("by_decision", (q) => q.eq("decisionId", decision._id))
+        .take(5000);
+      const answered = new Set(answers.map((a) => a.userId as string));
+      for (const member of await tripMemberRows(ctx, decision.tripId)) {
+        if (answered.has(member.userId) || member.userId === decision.createdBy) continue;
+        await notify(ctx, { userId: member.userId, kind: "plan_nudge", actorId: decision.createdBy, tripId: decision.tripId });
+        told++;
+      }
+      await ctx.db.patch(decision._id, { nudgedAt: Date.now() });
+    }
+    return told;
+  },
+});
+
 /** Remove a decision and its options. What it put on the itinerary or the ledger stays. */
 export const removeDecision = mutation({
   args: { decisionId: v.string() },

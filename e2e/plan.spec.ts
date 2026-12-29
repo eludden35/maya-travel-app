@@ -49,9 +49,13 @@ test("two people settle where to stay, and one does their own thing", async ({ b
     await bob.goto(AMALFI);
     await expect(bob.getByRole("heading", { name: "Villa Lemoni" })).toBeVisible();
     await expect(bob.getByRole("button", { name: /Lock this in/ })).toHaveCount(0);
+    // The top of the tab says what to do next.
+    await expect(bob.getByText("Say what you'd like: Where we stay in Amalfi")).toBeVisible();
     await bob.getByRole("button", { name: /^Love it/ }).first().click();
     await alice.getByRole("button", { name: /^Love it/ }).first().click();
     await expect(alice.getByText("Leading").first()).toBeVisible({ timeout: 10_000 });
+    await expect(alice.getByText("Ready to lock: Where we stay in Amalfi")).toBeVisible({ timeout: 10_000 });
+    await alice.getByRole("button", { name: /Review and lock/ }).click();
     await expectAccessible(alice);
 
     // Locking takes two taps, and reaches the other person.
@@ -59,6 +63,7 @@ test("two people settle where to stay, and one does their own thing", async ({ b
     await alice.getByRole("button", { name: "Tap again to lock it in: Villa Lemoni" }).click();
     await expect(alice.getByText("2 going with the plan")).toBeVisible({ timeout: 10_000 });
     await expect(bob.getByText("2 going with the plan")).toBeVisible({ timeout: 10_000 });
+    await expect(bob.getByText("Everything is decided")).toBeVisible();
 
     // Nobody is forced: Bob steps out, and the cost is split without him.
     await bob.getByRole("radio", { name: "Doing my own thing" }).click();

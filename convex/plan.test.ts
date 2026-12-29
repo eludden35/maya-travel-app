@@ -233,3 +233,38 @@ describe("link previews", () => {
     expect(await t.mutation(internal.plan.sweepPreviews, {})).toBe(1);
   });
 });
+
+describe("decide-by reminders", () => {
+  const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+
+  test("tell the people who haven't answered, once per date", async () => {
+    const { t, ann, ben, cat, tripId } = await setUp();
+    const due = (await stay(t, ann, tripId, { title: "Due soon", decideBy: day(1) })).id!;
+    await stay(t, ann, tripId, { title: "No options yet", decideBy: day(1) });
+    const later = (await stay(t, ann, tripId, { title: "Later", decideBy: day(30) })).id!;
+    const villa = await option(t, ann, due, "Villa");
+    await option(t, ann, later, "Hut");
+    await as(t, ben).mutation(api.plan.answer, { optionId: villa, level: "love" });
+
+    const nudges = async () =>
+      (await t.run(async (ctx) => await ctx.db.query("notifications").collect())).filter((n) => n.kind === "plan_nudge");
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(1);
+    expect((await nudges()).map((n) => n.userId)).toEqual([cat]);
+
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(0);
+    // A new date earns a new reminder.
+    expect(await as(t, ann).mutation(api.plan.updateDecision, { decisionId: due, title: "Due soon", decideBy: day(2) })).toBe("ok");
+    await t.mutation(internal.plan.nudge, {});
+    expect(await nudges()).toHaveLength(1); // still unread, so it folds into the same line
+  });
+
+  test("leave decided and undated decisions alone", async () => {
+    const { t, ann, tripId } = await setUp();
+    const undated = (await stay(t, ann, tripId)).id!;
+    await option(t, ann, undated, "Villa");
+    const decided = (await stay(t, ann, tripId, { title: "Done", decideBy: day(1) })).id!;
+    const pick = await option(t, ann, decided, "Inn");
+    await as(t, ann).mutation(api.plan.lock, { decisionId: decided, optionId: pick });
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(0);
+  });
+});

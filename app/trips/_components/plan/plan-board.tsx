@@ -7,6 +7,7 @@ import { MoneySheet } from "@/app/trips/_components/money-sheet";
 import { LockCelebration } from "@/app/trips/_components/plan/celebrate";
 import { DecisionCard } from "@/app/trips/_components/plan/decision";
 import { DecisionForm } from "@/app/trips/_components/plan/forms";
+import { YourPlan, type PlanArea } from "@/app/trips/_components/plan/your-plan";
 import { PlanProvider, usePlan } from "@/app/trips/_components/plan/use-plan";
 import { BedIcon, PlusIcon } from "@/components/jettison/icons";
 import type { Board, Decision } from "@/lib/plan-types";
@@ -83,10 +84,13 @@ export function Area({
   );
 }
 
+const AREAS: PlanArea[] = [{ kind: "stay", label: "Stays" }];
+
 function Sections() {
   const { openId, setOpenId } = usePlan();
   return (
     <div className="flex flex-col gap-8">
+      <YourPlan areas={AREAS} />
       <Area
         kind="stay"
         title="Where to stay"
@@ -101,9 +105,9 @@ function Sections() {
 }
 
 /** The Plan tab: the trip's decisions, kept up to date while it's open. */
-export function PlanBoard({ tripId, initial }: { tripId: string; initial: Board }) {
+export function PlanBoard({ tripId, initial, today }: { tripId: string; initial: Board; today: string }) {
   return (
-    <PlanProvider tripId={tripId} initial={initial}>
+    <PlanProvider tripId={tripId} initial={initial} today={today}>
       <Sections />
       <LockCelebration />
     </PlanProvider>

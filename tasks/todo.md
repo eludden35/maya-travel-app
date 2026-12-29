@@ -3,7 +3,7 @@
 **Decision:** founder, 2026-12-29. Plan the whole trip in the app, in five phases, one PR each. The plan is the "Jettison trip planning plan" doc.
 
 - [x] Phase 1: group decisions and Stays. Options, three answers, suggested pick, lock, stepping out, cost split, planners, link previews, the lock-in moment.
-- [ ] Phase 2: "Your plan", progress, decide-by reminders.
+- [x] Phase 2: "Your plan": the one next step, progress rings, and a reminder two days before a decide-by date.
 - [ ] Phase 3: Activities.
 - [ ] Phase 4: Flights.
 - [ ] Phase 5: Getting around.
