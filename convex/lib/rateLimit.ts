@@ -26,6 +26,10 @@ export const RATE_LIMIT_RULES = {
   trip_invite: { max: 30, windowSeconds: 3600 },
   trip_join: { max: 20, windowSeconds: 3600 },
   settlement_write: { max: 60, windowSeconds: 3600 },
+  plan_write: { max: 240, windowSeconds: 3600 },
+  plan_answer: { max: 900, windowSeconds: 3600 },
+  link_preview: { max: 40, windowSeconds: 3600 },
+  plan_ideas: { max: 6, windowSeconds: 86400 },
 } as const;
 
 export type RateLimitSurface = keyof typeof RATE_LIMIT_RULES;

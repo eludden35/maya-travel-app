@@ -7,5 +7,6 @@ const crons = cronJobs();
 crons.interval("sweep expired codes and counters", { hours: 1 }, internal.users.sweep, {});
 crons.interval("sweep unused photos", { hours: 6 }, internal.images.sweepUnused, {});
 crons.interval("sweep old alerts", { hours: 24 }, internal.users.sweepAlerts, {});
+crons.interval("sweep unused link previews", { hours: 6 }, internal.plan.sweepPreviews, {});
 
 export default crons;

@@ -209,3 +209,38 @@ export const SearchIcon = (p: IconProps) => (
     <path d="M20 20l-3.5-3.5" />
   </Glyph>
 );
+export const HeartIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />
+  </Glyph>
+);
+export const BedIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M3 18v-8M3 14h18v4M21 14v-2a3 3 0 00-3-3h-7v5" />
+    <circle cx="7" cy="11" r="1.6" />
+  </Glyph>
+);
+export const PlaneIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M3 13l18-8-6 16-3-7-9-1z" />
+    <path d="M12 14l4-4" />
+  </Glyph>
+);
+export const CarIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 16v-3l2-5h12l2 5v3M4 16h16M4 16v2M20 16v2M4 13h16" />
+    <circle cx="7.5" cy="16" r="1" />
+    <circle cx="16.5" cy="16" r="1" />
+  </Glyph>
+);
+export const TicketIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 000-4z" />
+    <path d="M14 6v12" strokeDasharray="2 2.5" />
+  </Glyph>
+);
+export const OutLinkIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M14 5h5v5M19 5l-8 8M11 7H6a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1v-5" />
+  </Glyph>
+);

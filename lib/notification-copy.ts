@@ -14,7 +14,10 @@ export type Notification = {
     | "join_accepted"
     | "expense_added"
     | "payment_recorded"
-    | "payment_reminder";
+    | "payment_reminder"
+    | "plan_opened"
+    | "plan_locked"
+    | "plan_nudge";
   category: NotificationCategory;
   actor: { id: string; handle: string; display_name: string; avatar_url: string | null } | null;
   others: number;
@@ -54,11 +57,17 @@ export function whatLine(n: Pick<Notification, "kind" | "count">): string {
       return n.count === 1 ? "recorded a payment with you" : `recorded ${n.count} payments with you`;
     case "payment_reminder":
       return "asked you to settle up";
+    case "plan_opened":
+      return n.count === 1 ? "opened a decision for" : `opened ${n.count} decisions for`;
+    case "plan_locked":
+      return n.count === 1 ? "locked in a decision for" : `locked in ${n.count} decisions for`;
+    case "plan_nudge":
+      return "is waiting on your answer for";
   }
 }
 
-export function notificationHref(n: Pick<Notification, "category" | "post" | "trip" | "actor">): string {
+export function notificationHref(n: Pick<Notification, "category" | "kind" | "post" | "trip" | "actor">): string {
   if (n.post) return `/posts/${n.post.id}`;
-  if (n.trip) return `/trips/${n.trip.id}?tab=${n.category === "money" ? "money" : "members"}`;
+  if (n.trip) return `/trips/${n.trip.id}?tab=${n.category === "money" ? "money" : n.kind.startsWith("plan_") ? "plan" : "members"}`;
   return n.actor ? `/profile/${n.actor.handle}` : "/notifications";
 }

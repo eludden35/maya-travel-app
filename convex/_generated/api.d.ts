@@ -21,6 +21,8 @@ import type * as crons from "../crons.js";
 import type * as explore from "../explore.js";
 import type * as joinRequests from "../joinRequests.js";
 import type * as places from "../places.js";
+import type * as plan from "../plan.js";
+import type * as lib_plan from "../lib/plan.js";
 import type * as images from "../images.js";
 import type * as invites from "../invites.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -64,6 +66,8 @@ declare const fullApi: ApiFromModules<{
   explore: typeof explore;
   joinRequests: typeof joinRequests;
   places: typeof places;
+  plan: typeof plan;
+  "lib/plan": typeof lib_plan;
   images: typeof images;
   invites: typeof invites;
   "lib/auth": typeof lib_auth;

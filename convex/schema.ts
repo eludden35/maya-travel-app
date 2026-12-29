@@ -22,7 +22,18 @@ export const tripVisibility = v.union(
   v.literal("unlisted"),
   v.literal("public"),
 );
-export const tripMemberRole = v.union(v.literal("organizer"), v.literal("member"));
+/** A planner can lock the trip's plan decisions; the organizer names them. */
+export const tripMemberRole = v.union(v.literal("organizer"), v.literal("planner"), v.literal("member"));
+export const planKind = v.union(v.literal("stay"), v.literal("activity"), v.literal("transport"));
+export const planLevel = v.union(v.literal("love"), v.literal("fine"), v.literal("no"));
+export const transportMode = v.union(
+  v.literal("transit"),
+  v.literal("rental"),
+  v.literal("driver"),
+  v.literal("rideshare"),
+  v.literal("walk"),
+  v.literal("other"),
+);
 export const expenseSplit = v.union(v.literal("equal"), v.literal("exact"));
 export const reportReason = v.union(
   v.literal("harassment"),
@@ -68,6 +79,9 @@ export const notificationKind = v.union(
   v.literal("expense_added"),
   v.literal("payment_recorded"),
   v.literal("payment_reminder"),
+  v.literal("plan_opened"),
+  v.literal("plan_locked"),
+  v.literal("plan_nudge"),
 );
 
 export default defineSchema({
@@ -262,6 +276,86 @@ export default defineSchema({
     place: v.optional(v.string()),
     note: v.optional(v.string()),
   }).index("by_trip", ["tripId"]),
+
+  /**
+   * Trip planning (ADR 0008): a decision is one question the group settles,
+   * such as where to stay. Members only, like money.
+   */
+  planDecisions: defineTable({
+    tripId: v.id("trips"),
+    kind: planKind,
+    title: v.string(),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.string()),
+    /** "yyyy-mm-dd": the day planners mean to lock it by. */
+    decideBy: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("decided")),
+    chosenOptionId: v.optional(v.id("planOptions")),
+    decidedBy: v.optional(v.id("users")),
+    decidedAt: v.optional(v.number()),
+    createdBy: v.optional(v.id("users")),
+    /** The itinerary item locking it made, removed if it's reopened. */
+    momentId: v.optional(v.id("tripMoments")),
+    /** The expense its cost became. Reopening never touches it. */
+    expenseId: v.optional(v.id("expenses")),
+    nudgedAt: v.optional(v.number()),
+  })
+    .index("by_trip", ["tripId"])
+    .index("by_status_decideBy", ["status", "decideBy"]),
+
+  planOptions: defineTable({
+    decisionId: v.id("planDecisions"),
+    tripId: v.id("trips"),
+    /** Unset once the person who added it deleted their account. */
+    addedBy: v.optional(v.id("users")),
+    title: v.string(),
+    url: v.optional(v.string()),
+    /** The picture read from `url`, kept in our own storage. */
+    previewStorageId: v.optional(v.id("_storage")),
+    /** Whole-group price in the trip's currency, minor units. */
+    price: v.optional(v.number()),
+    note: v.optional(v.string()),
+    /** Starter ideas written by Claude are marked, and never added unasked. */
+    suggested: v.optional(v.boolean()),
+    mode: v.optional(transportMode),
+    seats: v.optional(v.number()),
+    driverId: v.optional(v.id("users")),
+    date: v.optional(v.string()),
+    time: v.optional(v.string()),
+    place: v.optional(v.string()),
+    /** An activity idea that's on the itinerary. */
+    momentId: v.optional(v.id("tripMoments")),
+  })
+    .index("by_decision", ["decisionId"])
+    .index("by_added", ["addedBy"]),
+
+  /** One answer per person per option. */
+  planAnswers: defineTable({
+    decisionId: v.id("planDecisions"),
+    optionId: v.id("planOptions"),
+    userId: v.id("users"),
+    level: planLevel,
+  })
+    .index("by_option_user", ["optionId", "userId"])
+    .index("by_decision", ["decisionId"])
+    .index("by_user", ["userId"]),
+
+  /** A row means "doing my own thing" on that decision; none means going with the plan. */
+  planOptOuts: defineTable({
+    decisionId: v.id("planDecisions"),
+    userId: v.id("users"),
+    note: v.optional(v.string()),
+  })
+    .index("by_decision_user", ["decisionId", "userId"])
+    .index("by_user", ["userId"]),
+
+  /** What was read from a pasted link, until its option is saved. */
+  linkPreviews: defineTable({
+    userId: v.id("users"),
+    url: v.string(),
+    title: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
+  }).index("by_user", ["userId"]),
 
   /** Trip notes and photo postcards: a note is a post without photos. */
   tripPosts: defineTable({

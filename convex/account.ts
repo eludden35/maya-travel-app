@@ -217,6 +217,21 @@ export const purge = internalMutation({
         else await dropImage(ctx, image._id);
       });
     }
+    // Their say on the trips' plans goes; options they added stay for the group, unnamed.
+    if (left > 0) await each(db.query("planAnswers").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), drop);
+    if (left > 0) await each(db.query("planOptOuts").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), drop);
+    if (left > 0) {
+      await each(db.query("linkPreviews").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), async (row) => {
+        if (row.storageId) await ctx.storage.delete(row.storageId);
+        await db.delete(row._id);
+      });
+    }
+    if (left > 0) {
+      await each(
+        db.query("planOptions").withIndex("by_added", (q) => q.eq("addedBy", userId)).take(left),
+        async (option) => await db.patch(option._id, { addedBy: undefined }),
+      );
+    }
     // Reports they filed or were the subject of outlive the account, unnamed.
     if (left > 0) {
       await each(

@@ -15,6 +15,9 @@ const CATEGORY: Record<Kind, Doc<"notifications">["category"]> = {
   expense_added: "money",
   payment_recorded: "money",
   payment_reminder: "money",
+  plan_opened: "trips",
+  plan_locked: "trips",
+  plan_nudge: "trips",
 };
 
 /** Events on one subject by one person fold; so do many people on one post. */

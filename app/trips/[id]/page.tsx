@@ -13,6 +13,8 @@ import { ConfirmAction } from "@/app/_components/confirm-action";
 import { InvitePanel, type PanelInvite } from "@/app/trips/_components/invite-panel";
 import { JoinCard } from "@/app/trips/_components/join-card";
 import { JoinRequests } from "@/app/trips/_components/join-requests";
+import { PlannerToggle } from "@/app/trips/_components/plan/planner-toggle";
+import { TripPlan } from "@/app/trips/_components/plan/trip-plan";
 import { TripMoney, TripMoneySkeleton } from "@/app/trips/_components/trip-money";
 import { TripItinerary } from "@/app/trips/_components/trip-itinerary";
 import { PublicPosts, TabSkeleton, TripPosts } from "@/app/trips/_components/trip-posts";
@@ -63,6 +65,7 @@ const DESTRUCTIVE_BUTTON =
   "h-12 w-full rounded-md border border-error/40 bg-paper px-6 font-medium text-error hover:bg-error/5 sm:w-auto";
 
 const TABS = [
+  { id: "plan", label: "Plan" },
   { id: "itinerary", label: "Itinerary" },
   { id: "posts", label: "Posts" },
   { id: "money", label: "Money" },
@@ -120,7 +123,7 @@ export default async function TripPage({
   const { before, tab: tabParam } = await searchParams;
   // "Show older posts" pages by the oldest post shown so far.
   const postsBefore = typeof before === "string" && isRecordId(before) ? before : null;
-  const tab: Tab = TABS.find(({ id: tabId }) => tabId === tabParam)?.id ?? "money";
+  const tab: Tab = TABS.find(({ id: tabId }) => tabId === tabParam)?.id ?? "plan";
 
   return (
     <AppShell profile={profile}>
@@ -185,7 +188,7 @@ export default async function TripPage({
         {isMember ? (
           <>
             <nav aria-label="Trip sections" className="border-b border-hairline">
-              <ul className="flex justify-between gap-4 sm:justify-start sm:gap-6">
+              <ul className="flex justify-between gap-3 overflow-x-auto sm:justify-start sm:gap-6">
                 {TABS.map(({ id: tabId, label }) => (
                   <li key={tabId}>
                     <Link
@@ -211,6 +214,12 @@ export default async function TripPage({
                 ))}
               </ul>
             </nav>
+
+            {tab === "plan" ? (
+              <Suspense key="plan" fallback={<TabSkeleton title="Plan" loading="Loading the plan…" />}>
+                <TripPlan tripId={trip.id} />
+              </Suspense>
+            ) : null}
 
             {tab === "money" && isCurrencyCode(trip.currency) ? (
               <Suspense key="money" fallback={<TripMoneySkeleton />}>
@@ -316,6 +325,8 @@ function Members({
                 Organizer
               </span>
             ) : isOrganizer ? (
+              <>
+              <PlannerToggle tripId={trip.id} userId={member.profile_id} name={member.display_name} planner={member.role === "planner"} />
               <ConfirmAction
                 action={removeTripMemberAction.bind(null, trip.id, member.profile_id)}
                 trigger="Remove"
@@ -326,6 +337,9 @@ function Members({
                 confirmLabel="Remove"
                 pendingLabel="Removing…"
               />
+              </>
+            ) : member.role === "planner" ? (
+              <span className="shrink-0 rounded-full bg-card px-3 py-1 text-xs font-medium text-ink">Planner</span>
             ) : null}
           </li>
         ))}

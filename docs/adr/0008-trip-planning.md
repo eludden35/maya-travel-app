@@ -1,0 +1,27 @@
+# ADR 0008: Planning a trip together
+
+- **Status:** Accepted
+- **Date:** 2026-12-29
+- **Decided by:** founder (plan doc "Jettison trip planning plan")
+
+## Context
+
+Jettison should be where a group plans the whole trip: where to stay, flights, what to do and how to get around. The founder's rule: the plan gives direction so people don't have to think much, and it never forces anyone.
+
+## Decision
+
+- **One building block, the group decision** (`convex/plan.ts`). Any member adds options and answers each with *Love it*, *Works for me* or *Not for me*. The app points to a suggested pick: most support, then fewest objections, then cheapest. The organizer and the **planners** they name lock one in.
+- **Nobody is forced.** After a lock, everyone is going with the plan unless they tap *Doing my own thing*. They can say what instead. They're left out of that decision's cost.
+- **It joins what exists.** A locked decision with a day goes on the itinerary. Its price becomes an ordinary expense when someone who paid taps *split it*: an equal split among the people going. Reopening removes the itinerary item and never touches the ledger.
+- **Members only**, on every trip visibility, like money.
+- **No booking in Jettison.** Options are links to the host's or airline's own site.
+- **Link previews are read on the server** (`plan.preview`): https only, public host names only, capped in size and time. The picture is copied into our own storage, so people's browsers never call the other site and the image policy stays closed. Sites that refuse automated readers give nothing, and typing the details always works.
+- **Updates arrive every 2.5 seconds, not over a socket.** The Plan tab asks `/api/plan/[tripId]` while it's visible and applies the viewer's own changes at once. A live Convex subscription needs the sign-in token in browser code and can't run in the local test harness; it's a follow-up once that's worth it.
+- **Planning writes go through one Server Action** (`planAction`), which passes the arguments to Convex as they are. Convex validates the shape and decides whether the caller may. This is a departure from one typed wrapper per write, chosen to keep eleven small writes from tripling in code.
+- **Motion** uses the `motion` library for springs, layout moves and the lock-in moment. People who ask their device for less motion get fades. Everyday motion is under 400 ms; the lock-in moment is under 2 seconds and any tap ends it.
+
+## Consequences
+
+- Other people's answers show within a few seconds, not instantly.
+- The suggested pick is a hint, not a vote: planners can lock anything.
+- Deleting an account removes the person's answers and opt-outs; options they added stay for the group, unnamed.
