@@ -103,6 +103,8 @@ export default defineSchema({
     isModerator: v.boolean(),
     isDiscoverable: v.boolean(),
     avatarImageId: v.optional(v.id("images")),
+    /** The airport they usually fly from, remembered from their last flight. Members of their trips see it. */
+    homeAirport: v.optional(v.string()),
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
@@ -302,6 +304,37 @@ export default defineSchema({
   })
     .index("by_trip", ["tripId"])
     .index("by_status_decideBy", ["status", "decideBy"]),
+
+  /**
+   * How each person gets to a trip and home again (ADR 0008). One row per
+   * person and direction. `own` means they're getting there another way.
+   */
+  flights: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    direction: v.union(v.literal("arrive"), v.literal("depart")),
+    own: v.boolean(),
+    /** IATA codes, like "JFK". */
+    from: v.optional(v.string()),
+    to: v.optional(v.string()),
+    /** The day and local time it lands (arriving) or leaves (departing). */
+    date: v.optional(v.string()),
+    time: v.optional(v.string()),
+    flightNo: v.optional(v.string()),
+    note: v.optional(v.string()),
+  })
+    .index("by_trip_user", ["tripId", "userId"])
+    .index("by_user", ["userId"]),
+
+  /** Where and when planners suggest everyone lands. A suggestion, not a rule. */
+  flightTargets: defineTable({
+    tripId: v.id("trips"),
+    airport: v.string(),
+    arriveDate: v.optional(v.string()),
+    arriveFrom: v.optional(v.string()),
+    arriveTo: v.optional(v.string()),
+    departDate: v.optional(v.string()),
+  }).index("by_trip", ["tripId"]),
 
   planOptions: defineTable({
     decisionId: v.id("planDecisions"),

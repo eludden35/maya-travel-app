@@ -1,12 +1,13 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { previewLinkAction } from "@/app/_actions/plan-actions";
 import { useFinishSheet } from "@/app/trips/_components/money-sheet";
 import { usePlan } from "@/app/trips/_components/plan/use-plan";
 import { currencySymbol, parseMoney, toMoneyInput } from "@/lib/money";
-import { planCopy, type Decision, type PlanOption } from "@/lib/plan-types";
+import { MODES, planCopy, type Decision, type Mode, type PlanOption } from "@/lib/plan-types";
 
 const FIELD =
   "h-12 w-full min-w-0 rounded-md border border-hairline bg-paper px-3 font-normal text-ink placeholder:text-secondary/70 focus-visible:outline-2 focus-visible:outline-ember";
@@ -81,7 +82,7 @@ export function DecisionForm({ kind, decision }: { kind: Decision["kind"]; decis
         Decide by
         <input {...field("decideBy")} type="date" className={FIELD} />
         <span className="text-xs font-normal text-secondary">
-          Optional. People who haven&apos;t answered get a reminder the day before.
+          Optional. People who haven&apos;t answered get a reminder two days before.
         </span>
       </label>
       <Problem>{error}</Problem>
@@ -99,7 +100,7 @@ type Preview = { state: "idle" | "reading" | "found" | "nothing"; id: string | n
  * picture when the site allows it; typing them always works.
  */
 export function OptionForm({ decision, option }: { decision: Decision | null; option?: PlanOption }) {
-  const { tripId, currency, act } = usePlan();
+  const { tripId, board, currency, act } = usePlan();
   const finish = useFinishSheet();
   const id = useId();
   const kind = decision?.kind ?? "activity";
@@ -108,7 +109,12 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
     title: option?.title ?? "",
     price: option?.price != null ? toMoneyInput(option.price, currency) : "",
     note: option?.note ?? "",
+    seats: option?.seats != null ? String(option.seats) : "",
+    driverId: option?.driver_id ?? "",
   });
+  const [mode, setMode] = useState<Mode | null>((option?.mode as Mode | null) ?? null);
+  const ride = kind === "transport";
+  const drives = mode === "rental" || mode === "other";
   const [preview, setPreview] = useState<Preview>({ state: "idle", id: null, image: option?.image_url ?? null });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -143,18 +149,47 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       }
       price = parsed.amount;
     }
+    if (ride && mode === null) {
+      setError(planCopy("invalid_mode"));
+      return;
+    }
+    const seats = values.seats.trim() === "" ? null : Number(values.seats);
+    if (seats !== null && !(Number.isInteger(seats) && seats >= 1 && seats <= 60)) {
+      setError(planCopy("invalid_seats"));
+      return;
+    }
     setPending(true);
-    const fields = { title: values.title, url: values.url.trim() || null, price, note: values.note || null };
+    const rideFields = ride ? { mode, seats, driverId: drives ? values.driverId || null : null } : {};
+    const fields = { title: values.title, url: values.url.trim() || null, price, note: values.note || null, ...rideFields };
     const result = option
-      ? await act("updateOption", { optionId: option.id, ...fields, mode: option.mode, seats: option.seats, driverId: option.driver_id, date: option.date, time: option.time, place: option.place })
+      ? await act("updateOption", { optionId: option.id, mode: option.mode, seats: option.seats, driverId: option.driver_id, ...fields, date: option.date, time: option.time, place: option.place })
       : await act("addOption", { ...(decision ? { decisionId: decision.id } : { tripId }), previewId: preview.id, ...fields });
     setPending(false);
-    if (result.status === "ok") finish(option ? "Saved." : "Option added.");
+    if (result.status === "ok") finish(option ? "Saved." : kind === "activity" ? "Idea added." : "Option added.");
     else setError(planCopy(result.status));
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5 px-6 pt-5 pb-6">
+      {ride ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium text-ink">How would you get there?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {MODES.map((m) => (
+              <label
+                key={m.id}
+                className="relative flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border border-hairline px-3 py-2 text-sm has-checked:border-ember-deep has-focus-visible:outline-2 has-focus-visible:outline-ember"
+              >
+                {mode === m.id ? <motion.span layoutId={`${id}-mode`} transition={{ type: "spring", stiffness: 420, damping: 30 }} className="absolute inset-0 rounded-lg bg-ember-soft" /> : null}
+                <span className="relative font-medium text-ink">{m.label}</span>
+                <span className="relative text-xs font-normal text-secondary">{m.hint}</span>
+                {/* Over the whole tile, so a tap anywhere picks it. */}
+                <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="absolute inset-0 cursor-pointer opacity-0" />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
       <label className={LABEL}>
         <span>
           Link <span className="font-normal text-secondary">(optional)</span>
@@ -193,7 +228,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
           name="title"
           maxLength={80}
           autoComplete="off"
-          placeholder={kind === "stay" ? "Canal-side loft" : kind === "transport" ? "Rental van" : "Sunset boat tour"}
+          placeholder={kind === "stay" ? "Canal-side loft" : ride ? (MODES.find((m) => m.id === mode)?.example ?? "Rental van") : "Sunset boat tour"}
           value={values.title}
           onChange={set("title")}
           className={FIELD}
@@ -201,7 +236,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       </label>
       <label className={LABEL}>
         <span>
-          Total price for the group <span className="font-normal text-secondary">in {currency} (optional)</span>
+          {kind === "activity" ? "Rough cost for the group" : "Total price for the group"} <span className="font-normal text-secondary">in {currency} (optional)</span>
         </span>
         <span className="relative">
           <span aria-hidden="true" className="absolute top-1/2 left-3 -translate-y-1/2 text-secondary">
@@ -219,6 +254,31 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
           />
         </span>
       </label>
+      {ride && mode !== "walk" ? (
+        <div className="grid grid-cols-2 gap-3">
+          <label className={LABEL}>
+            <span>
+              Seats <span className="font-normal text-secondary">(optional)</span>
+            </span>
+            <input type="text" name="seats" inputMode="numeric" autoComplete="off" placeholder="5" value={values.seats} onChange={set("seats")} className={FIELD} />
+          </label>
+          {drives ? (
+            <label className={LABEL}>
+              <span>
+                Who drives <span className="font-normal text-secondary">(optional)</span>
+              </span>
+              <select name="driverId" value={values.driverId} onChange={set("driverId")} className={FIELD}>
+                <option value="">Not decided</option>
+                {board.members.map((m: { id: string; display_name: string }) => (
+                  <option key={m.id} value={m.id}>
+                    {m.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
       <label className={LABEL}>
         <span>
           Note <span className="font-normal text-secondary">(optional)</span>
@@ -234,7 +294,7 @@ export function OptionForm({ decision, option }: { decision: Decision | null; op
       </label>
       <Problem>{error}</Problem>
       <button type="submit" disabled={pending} className={SUBMIT}>
-        {pending ? "Saving…" : option ? "Save changes" : "Add option"}
+        {pending ? "Saving…" : option ? "Save changes" : kind === "activity" ? "Add idea" : "Add option"}
       </button>
     </form>
   );

@@ -108,7 +108,7 @@ function Ring({
   );
 }
 
-export type PlanArea = { kind: Decision["kind"]; label: string };
+export type PlanArea = { kind: Decision["kind"] | "flights"; label: string; unit: string };
 
 /**
  * The top of the Plan tab: the one thing to do next, and how far along each
@@ -201,7 +201,7 @@ export function YourPlan({ areas }: { areas: PlanArea[] }) {
         </div>
         {board.decisions.length > 0 ? (
           <ul className="flex shrink-0 gap-4 sm:gap-5">
-            {areas.map(({ kind, label }) => {
+            {areas.map(({ kind, label, unit }) => {
               const { done, total } = areaProgress(board, kind);
               return total > 0 ? (
                 <Ring
@@ -209,7 +209,7 @@ export function YourPlan({ areas }: { areas: PlanArea[] }) {
                   label={label}
                   done={done}
                   total={total}
-                  unit="decided"
+                  unit={unit}
                 />
               ) : null;
             })}

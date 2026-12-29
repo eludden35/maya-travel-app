@@ -70,4 +70,16 @@ export async function deleteTripPlan(ctx: MutationCtx, tripId: Id<"trips">) {
     .take(200)) {
     await deleteDecision(ctx, decision);
   }
+  for (const flight of await ctx.db
+    .query("flights")
+    .withIndex("by_trip_user", (q) => q.eq("tripId", tripId))
+    .take(2000)) {
+    await ctx.db.delete(flight._id);
+  }
+  for (const target of await ctx.db
+    .query("flightTargets")
+    .withIndex("by_trip", (q) => q.eq("tripId", tripId))
+    .take(10)) {
+    await ctx.db.delete(target._id);
+  }
 }

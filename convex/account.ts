@@ -220,6 +220,7 @@ export const purge = internalMutation({
     // Their say on the trips' plans goes; options they added stay for the group, unnamed.
     if (left > 0) await each(db.query("planAnswers").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), drop);
     if (left > 0) await each(db.query("planOptOuts").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), drop);
+    if (left > 0) await each(db.query("flights").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), drop);
     if (left > 0) {
       await each(db.query("linkPreviews").withIndex("by_user", (q) => q.eq("userId", userId)).take(left), async (row) => {
         if (row.storageId) await ctx.storage.delete(row.storageId);
