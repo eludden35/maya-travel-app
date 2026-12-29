@@ -108,7 +108,7 @@ function Ring({
   );
 }
 
-export type PlanArea = { kind: Decision["kind"]; label: string; unit: string };
+export type PlanArea = { kind: Decision["kind"] | "flights"; label: string; unit: string };
 
 /**
  * The top of the Plan tab: the one thing to do next, and how far along each

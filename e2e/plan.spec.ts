@@ -94,6 +94,37 @@ test("two people settle where to stay, and one does their own thing", async ({ b
     await expectAccessible(alice);
     await expectAccessible(bob);
 
+    // Flights: a planner suggests when to land, each person adds their own, nobody has to fly.
+    await alice.getByRole("button", { name: "Suggest when to land" }).click();
+    const targetSheet = alice.getByRole("dialog");
+    await targetSheet.getByRole("combobox", { name: "Land at" }).fill("Naples");
+    await expectAccessible(alice);
+    await targetSheet.getByRole("option", { name: /^NAP/ }).click();
+    await targetSheet.getByLabel(/Land before/).fill("17:00");
+    await targetSheet.getByRole("button", { name: "Save the suggestion" }).click();
+    await expect(targetSheet).toBeHidden();
+    await expect(bob.getByRole("button", { name: "Suggest when to land" })).toHaveCount(0);
+    await expect(bob.getByText("Aim to land at NAP · Naples")).toBeVisible({ timeout: 10_000 });
+    await bob.getByRole("button", { name: "Go to flights" }).click();
+    await bob.getByRole("button", { name: "Add your flight" }).click();
+    const flightSheet = bob.getByRole("dialog");
+    await flightSheet.getByRole("combobox", { name: "From" }).fill("JFK");
+    await flightSheet.getByRole("option", { name: /^JFK/ }).click();
+    await expect(flightSheet.getByRole("link", { name: /Search JFK to NAP on Google Flights/ })).toHaveAttribute("href", /google\.com\/travel\/flights\?q=Flights%20from%20JFK%20to%20NAP/);
+    await flightSheet.getByLabel(/Lands at/).fill("19:30");
+    await flightSheet.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(flightSheet).toBeHidden();
+    await expect(alice.getByText("2.5 h after the window")).toBeVisible({ timeout: 10_000 });
+    await alice.getByRole("button", { name: "Add your flight" }).click();
+    const ownSheet = alice.getByRole("dialog");
+    await ownSheet.getByLabel(/I'm not flying/).check();
+    await ownSheet.getByLabel(/Note/).fill("Driving down from Rome");
+    await ownSheet.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(ownSheet).toBeHidden();
+    await expect(bob.getByText("Getting there another way: Driving down from Rome")).toBeVisible({ timeout: 10_000 });
+    await expectAccessible(alice);
+    await expectAccessible(bob);
+
     // The stay and the idea are on the itinerary.
     await alice.goto(`${AMALFI}?tab=itinerary`);
     await expect(alice.getByText("Stay: Villa Lemoni").first()).toBeVisible();

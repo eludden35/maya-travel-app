@@ -25,7 +25,12 @@ describe("the next step", () => {
   const opt = (id: string, love: string[] = []) => ({ id, title: id, price: null, answers: { love, fine: [], no: [] } });
   const decision = (over: object) => ({ id: "d1", kind: "stay", title: "Where we stay", status: "open", decide_by: null, suggested_option_id: null, chosen_option_id: null, options: [], out: [], ...over });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a board cut down to what the function reads
-  const board = (decisions: object[], canLock = false): any => ({ viewer: { id: "me", can_lock: canLock, is_organizer: canLock }, members, decisions });
+  const board = (decisions: object[], canLock = false, flights: object = { target: null, rows: [] }): any => ({
+    viewer: { id: "me", can_lock: canLock, is_organizer: canLock },
+    members,
+    decisions,
+    flights,
+  });
 
   it("starts planners off and tells members there's nothing yet", () => {
     expect(nextStep(board([], true), TODAY).kind).toBe("start");
@@ -56,6 +61,17 @@ describe("the next step", () => {
     expect(nextStep(board([some], true), TODAY).detail).toContain("Waiting on 1 person");
     // Past its date, a planner can lock without everyone.
     expect(nextStep(board([{ ...some, decide_by: "2027-04-28" }], true), TODAY).kind).toBe("lock");
+  });
+
+  it("asks for a flight once there's somewhere to aim for, and counts who has said", () => {
+    const target = { airport: "NAP", arrive_date: "2027-06-10", arrive_from: null, arrive_to: null, depart_date: null };
+    const waiting = board([], false, { target, rows: [{ user_id: "bo", direction: "arrive" }] });
+    expect(nextStep(waiting, TODAY)).toMatchObject({ title: "Add your flight", decisionId: "flights" });
+    expect(nextStep(waiting, TODAY).detail).toContain("Aim to land at NAP on Jun 10.");
+    expect(areaProgress(waiting, "flights")).toEqual({ done: 1, total: 2 });
+    const said = board([], false, { target, rows: [{ user_id: "me", direction: "arrive" }, { user_id: "me", direction: "depart" }] });
+    expect(nextStep(said, TODAY).title).not.toBe("Add your flight");
+    expect(areaProgress(board([]), "flights")).toEqual({ done: 0, total: 0 });
   });
 
   it("says when it's all decided, and counts progress", () => {

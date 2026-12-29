@@ -8,6 +8,7 @@ import { LockCelebration } from "@/app/trips/_components/plan/celebrate";
 import { DecisionCard } from "@/app/trips/_components/plan/decision";
 import { DecisionForm } from "@/app/trips/_components/plan/forms";
 import { YourPlan, type PlanArea } from "@/app/trips/_components/plan/your-plan";
+import { Flights } from "@/app/trips/_components/plan/flights";
 import { Ideas } from "@/app/trips/_components/plan/ideas";
 import { PlanProvider, usePlan } from "@/app/trips/_components/plan/use-plan";
 import { BedIcon, PlusIcon } from "@/components/jettison/icons";
@@ -88,6 +89,7 @@ export function Area({
 const AREAS: PlanArea[] = [
   { kind: "stay", label: "Stays", unit: "decided" },
   { kind: "activity", label: "Ideas", unit: "answered by you" },
+  { kind: "flights", label: "Flights", unit: "people have said how they're arriving" },
 ];
 
 function Sections() {
@@ -105,6 +107,7 @@ function Sections() {
         onOpen={setOpenId}
       />
       <Ideas />
+      <Flights />
     </div>
   );
 }
