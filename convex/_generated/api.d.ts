@@ -15,6 +15,7 @@ import type {
 } from "convex/server";
 import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
+import type * as comments from "../comments.js";
 import type * as crons from "../crons.js";
 import type * as images from "../images.js";
 import type * as invites from "../invites.js";
@@ -50,6 +51,7 @@ import type * as users from "../users.js";
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   auth: typeof auth;
+  comments: typeof comments;
   crons: typeof crons;
   images: typeof images;
   invites: typeof invites;

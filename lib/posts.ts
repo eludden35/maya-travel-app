@@ -36,6 +36,9 @@ export type Post = {
     stamp: string | null;
     member_count: number;
   } | null;
+  reactions: { join: number; save: number; wow: number };
+  my_reactions: string[];
+  comment_count: number;
   created_at: string;
   is_own: boolean;
   taken_down: boolean;
@@ -110,6 +113,11 @@ export async function getPost(postId: string): Promise<Post | null> {
 
 export async function listProfilePosts(profileId: string): Promise<Post[]> {
   return await readQuery(api.posts.byAuthor, { profileId }, "listProfilePosts");
+}
+
+/** What the viewer pressed Save on, latest first. */
+export async function listSavedPosts(): Promise<Post[]> {
+  return await readQuery(api.posts.saved, {}, "listSavedPosts");
 }
 
 /** Post in a trip the caller belongs to: a note, or a postcard with photos. */

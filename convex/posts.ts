@@ -152,6 +152,29 @@ export const byAuthor = query({
   },
 });
 
+/** Posts the caller saved, latest save first, that they may still see. */
+export const saved = query({
+  args: {},
+  returns: v.array(postRow),
+  handler: async (ctx) => {
+    const userId = await currentUserId(ctx);
+    if (userId === null) return [];
+    const saves = await ctx.db
+      .query("reactions")
+      .withIndex("by_user_kind", (q) => q.eq("userId", userId).eq("kind", "save"))
+      .order("desc")
+      .take(60);
+    const rows = [];
+    for (const { postId } of saves) {
+      const post = await ctx.db.get(postId);
+      if (post === null || !(await canSeePost(ctx, post, userId))) continue;
+      const row = await toPostRow(ctx, post, userId);
+      if (row) rows.push(row);
+    }
+    return rows;
+  },
+});
+
 /** One post, or `null` when it doesn't exist or the caller may not see it. */
 export const get = query({
   args: { postId: v.string() },
@@ -269,7 +292,7 @@ export const report = mutation({
       args.reason,
       args.note,
     );
-    if (status === "ok") await refreshHidden(ctx, post._id);
+    if (status === "ok") await refreshHidden(ctx, "trip_post", post._id);
     return status;
   },
 });

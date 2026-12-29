@@ -4,7 +4,7 @@ import { createTripPostAction } from "@/app/_actions/posts-actions";
 import { PostActions } from "@/app/_components/post-actions";
 import { NoteComposer } from "@/app/trips/_components/note-composer";
 import { Byline, FeedPost, PostNotice } from "@/components/jettison/feed-post";
-import { NoteIcon, PhotoIcon } from "@/components/jettison/icons";
+import { CommentIcon, NoteIcon, PhotoIcon } from "@/components/jettison/icons";
 import { StateCard } from "@/components/jettison/state-card";
 import { DataAccessError } from "@/lib/errors";
 import { getTripPosts, type Post, type TripPostsPage } from "@/lib/posts";
@@ -140,6 +140,17 @@ function NoteCard({ post }: { post: Post }) {
       </div>
       <PostNotice post={post} />
       <p className="leading-relaxed whitespace-pre-line wrap-anywhere text-body">{post.body}</p>
+      <Link
+        href={`/posts/${post.id}#comments`}
+        className="-mb-2 inline-flex min-h-11 items-center gap-1.5 self-start text-sm text-secondary hover:text-ink"
+      >
+        <CommentIcon className="h-4 w-4" />
+        {post.comment_count === 0
+          ? "Comment"
+          : post.comment_count === 1
+            ? "1 comment"
+            : `${post.comment_count} comments`}
+      </Link>
     </article>
   );
 }

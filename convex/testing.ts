@@ -64,6 +64,8 @@ const APP_TABLES: TableNames[] = [
   "tripInvites",
   "tripMoments",
   "tripPosts",
+  "comments",
+  "reactions",
   "reports",
   "images",
 ];

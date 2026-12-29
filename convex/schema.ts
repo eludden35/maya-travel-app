@@ -39,6 +39,7 @@ export const reportStatus = v.union(
 );
 export const reportTarget = v.union(
   v.literal("trip_post"),
+  v.literal("comment"),
   v.literal("profile"),
   v.literal("trip"),
 );
@@ -222,9 +223,31 @@ export default defineSchema({
     takenDownBy: v.optional(v.id("users")),
     /** Set while three or more reports on it are open. */
     hiddenAt: v.optional(v.number()),
+    /** Kept in step with `reactions` and the visible `comments`. */
+    reactions: v.optional(v.object({ join: v.number(), save: v.number(), wow: v.number() })),
+    commentCount: v.optional(v.number()),
   })
     .index("by_trip", ["tripId"])
     .index("by_author", ["authorId"]),
+
+  comments: defineTable({
+    postId: v.id("tripPosts"),
+    authorId: v.id("users"),
+    body: v.string(),
+    takenDownAt: v.optional(v.number()),
+    takenDownBy: v.optional(v.id("users")),
+    hiddenAt: v.optional(v.number()),
+  })
+    .index("by_post", ["postId"])
+    .index("by_author", ["authorId"]),
+
+  reactions: defineTable({
+    postId: v.id("tripPosts"),
+    userId: v.id("users"),
+    kind: v.union(v.literal("join"), v.literal("save"), v.literal("wow")),
+  })
+    .index("by_post_user", ["postId", "userId", "kind"])
+    .index("by_user_kind", ["userId", "kind"]),
 
   /**
    * One report per reporter per target. `reportedText` keeps what was

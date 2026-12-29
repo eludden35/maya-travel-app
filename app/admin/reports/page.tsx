@@ -27,6 +27,7 @@ const NOTE_STATE: Record<string, string> = {
 
 const TARGET: Record<ReportTarget, string> = {
   trip_post: "post",
+  comment: "comment",
   profile: "profile",
   trip: "trip",
 };
@@ -34,6 +35,7 @@ const TARGET: Record<ReportTarget, string> = {
 /** What taking it down does. */
 const EFFECT: Record<ReportTarget, string> = {
   trip_post: "Taking it down hides it from everyone but its author.",
+  comment: "Taking it down hides it from everyone but its author.",
   profile: "Taking it down removes the photo and the bio. The name and account stay.",
   trip: "Taking it down makes the trip private and removes its cover.",
 };

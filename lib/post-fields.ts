@@ -18,6 +18,7 @@ export type ReportReason =
   | "other";
 
 export const POST_BODY_MAX = 2000;
+export const COMMENT_MAX = 500;
 export const CAPTION_MAX = 220;
 export const ALT_MAX = 250;
 export const PHOTOS_MAX = 10;

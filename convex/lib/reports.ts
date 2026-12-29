@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { consumeRateLimit } from "./rateLimit";
+import { normalizeId } from "./trips";
 import { cleanMultilineText, isValidMultilineText } from "./text";
 
 const REPORT_REASONS = ["harassment", "hate", "private_info", "sexual", "spam", "other"] as const;
@@ -80,11 +81,32 @@ export async function openReportsOn(
 }
 
 /** Hidden while enough reports are open, and back once they're dismissed. */
-export async function refreshHidden(ctx: MutationCtx, postId: Id<"tripPosts">) {
+export async function refreshHidden(
+  ctx: MutationCtx,
+  targetType: "trip_post" | "comment",
+  rawId: string,
+) {
+  const hide = (await openReportsOn(ctx, targetType, rawId)).length >= REPORTS_TO_HIDE;
+  const hiddenAt = hide ? Date.now() : undefined;
+  if (targetType === "trip_post") {
+    const id = normalizeId(ctx, "tripPosts", rawId);
+    const post = id ? await ctx.db.get(id) : null;
+    if (post !== null && hide !== (post.hiddenAt !== undefined)) {
+      await ctx.db.patch(post._id, { hiddenAt });
+    }
+    return;
+  }
+  const id = normalizeId(ctx, "comments", rawId);
+  const comment = id ? await ctx.db.get(id) : null;
+  if (comment === null || hide === (comment.hiddenAt !== undefined)) return;
+  await ctx.db.patch(comment._id, { hiddenAt });
+  // One that's taken down has already left the count.
+  if (comment.takenDownAt === undefined) await countComment(ctx, comment.postId, hide ? -1 : 1);
+}
+
+/** Keep a post's count of visible comments in step. */
+export async function countComment(ctx: MutationCtx, postId: Id<"tripPosts">, by: 1 | -1) {
   const post = await ctx.db.get(postId);
   if (post === null) return;
-  const hidden = (await openReportsOn(ctx, "trip_post", postId)).length >= REPORTS_TO_HIDE;
-  if (hidden !== (post.hiddenAt !== undefined)) {
-    await ctx.db.patch(postId, { hiddenAt: hidden ? Date.now() : undefined });
-  }
+  await ctx.db.patch(postId, { commentCount: Math.max(0, (post.commentCount ?? 0) + by) });
 }

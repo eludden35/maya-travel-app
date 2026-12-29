@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { PostTime } from "@/app/_components/post-time";
 import { Avatar } from "@/components/jettison/avatar";
-import { PhotoIcon, PinIcon } from "@/components/jettison/icons";
+import { CommentIcon, PhotoIcon, PinIcon } from "@/components/jettison/icons";
+import { ReactionBar } from "@/components/jettison/reaction-bar";
 import { TripStamp } from "@/components/jettison/trip-cover";
 import { formatTripDates } from "@/lib/trip-dates";
 import type { Post } from "@/lib/posts";
@@ -45,6 +46,17 @@ export function FeedPost({ post }: { post: Post }) {
           </p>
         </Link>
         {post.moment ? <MomentTag title={post.moment} /> : null}
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <ReactionBar postId={post.id} counts={post.reactions} mine={post.my_reactions} />
+          <Link
+            href={`${open}#comments`}
+            aria-label={`Comments, ${post.comment_count}`}
+            className="inline-flex min-h-11 items-center gap-1 px-1 text-sm text-secondary hover:text-ink"
+          >
+            <CommentIcon className="h-4 w-4" />
+            <span className="tabular-nums">{post.comment_count}</span>
+          </Link>
+        </div>
       </div>
     </article>
   );

@@ -152,8 +152,32 @@ export const PeopleIcon = (p: IconProps) => (
   </Glyph>
 );
 
-export const FlagIcon = (p: IconProps) => (
+/** A small pennant: "I'd join". */
+export const JoinIcon = (p: IconProps) => (
   <Glyph {...p}>
-    <path d="M6 4v16M6 5h12l-3 3 3 3H6" />
+    <path d="M6 4v16" />
+    <path d="M6 5h12l-3 3 3 3H6" fill="currentColor" />
+  </Glyph>
+);
+
+/** A folded map corner: save for later. */
+export const SaveIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 4h12l4 4v12H4z" />
+    <path d="M16 4v4h4M8 12h8M8 16h5" />
+  </Glyph>
+);
+
+/** A bursting sun. */
+export const WowIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="12" cy="12" r="3.5" />
+    <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4" />
+  </Glyph>
+);
+
+export const CommentIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 5h16v11H8l-4 4z" />
   </Glyph>
 );
