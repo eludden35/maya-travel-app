@@ -56,6 +56,13 @@ async function joinFromLink(
   return page;
 }
 
+async function openTab(page: Page, name: "Money" | "Posts" | "Members") {
+  await page
+    .getByRole("navigation", { name: "Trip sections" })
+    .getByRole("link", { name })
+    .click();
+}
+
 type Cost = {
   description: string;
   amount: string;
@@ -63,12 +70,15 @@ type Cost = {
   exact?: Record<string, string>;
 };
 
+/** Opens "Add expense", a screen of its own, and fills it in. */
 async function fillCost(page: Page, cost: Cost) {
-  const sheet = page.getByRole("dialog", { name: "Add a cost" });
-  await sheet.getByLabel("What was it?").fill(cost.description);
-  await sheet.getByLabel(/^How much/).fill(cost.amount);
+  await page.getByRole("link", { name: "Add expense" }).click();
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+  const sheet = page.getByRole("main");
+  await sheet.getByLabel("Expense title").fill(cost.description);
+  await sheet.getByLabel(/^Amount/).fill(cost.amount);
   if (cost.payer) {
-    await sheet.getByLabel("Who paid?").selectOption({ label: cost.payer });
+    await sheet.getByLabel("Paid by").selectOption({ label: cost.payer });
   }
   if (cost.exact) {
     await sheet.getByText("Exact amounts", { exact: true }).click();
@@ -80,15 +90,14 @@ async function fillCost(page: Page, cost: Cost) {
 }
 
 async function addCost(page: Page, cost: Cost) {
-  await page.getByRole("button", { name: "Add a cost" }).click();
   const sheet = await fillCost(page, cost);
-  await sheet.getByRole("button", { name: "Add cost" }).click();
-  await expect(sheet).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Add expense" }).click();
+  await expect(page).toHaveURL(/\?tab=money$/);
   await expect(costCard(page, cost.description).first()).toBeVisible();
 }
 
 function costCard(page: Page, description: string) {
-  return page.getByRole("article", { name: `Cost: ${description}` });
+  return page.getByRole("article", { name: `Expense: ${description}` });
 }
 
 async function deleteCost(page: Page, description: string) {
@@ -99,7 +108,7 @@ async function deleteCost(page: Page, description: string) {
     .click();
   const dialog = page.getByRole("dialog", { name: `Delete ${description}?` });
   await expect(dialog.getByText("It comes off everyone's balance.", { exact: false })).toBeVisible();
-  await dialog.getByRole("button", { name: "Delete cost" }).click();
+  await dialog.getByRole("button", { name: "Delete expense" }).click();
   await expect(costCard(page, description)).toHaveCount(before - 1);
 }
 
@@ -147,29 +156,29 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   await olive.getByRole("link", { name: "Plan a trip" }).click();
   await olive.getByLabel("Trip name").fill(tripName);
   await olive.getByRole("button", { name: "Create trip" }).click();
-  await expect(olive).toHaveURL(/\/trips\/[0-9a-f-]{36}$/);
-  const tripUrl = olive.url();
-
-  // Before any costs, the warm empty state.
-  await expect(olive.getByText("No costs yet.")).toBeVisible();
-  await expect(olive.getByText("Nothing to settle yet.", { exact: false })).toBeVisible();
+  await expect(olive).toHaveURL(/\/trips\/[0-9a-z]{32}\?tab=members$/);
+  const tripUrl = olive.url().split("?")[0]!;
 
   await olive.getByRole("button", { name: "Create invite link" }).click();
   const linkField = olive.getByLabel("Invite link");
   await expect(linkField).toHaveValue(/\/join\//);
   const link = await linkField.inputValue();
 
+  // Before any expenses, the warm empty state.
+  await openTab(olive, "Money");
+  await expect(olive.getByText("No expenses yet.")).toBeVisible();
+  await expect(olive.getByText("Nothing to settle yet.", { exact: false })).toBeVisible();
+
   const ben = await joinFromLink(browser, contexts, link, tripUrl, `ben_${suffix}`, BEN);
   const cleo = await joinFromLink(browser, contexts, link, tripUrl, `cleo_${suffix}`, CLEO);
   await olive.reload();
 
   // S4 step 1: the preview shows the odd cent, and the payer takes it.
-  await olive.getByRole("button", { name: "Add a cost" }).click();
   const preview = await fillCost(olive, { description: "Deposit", amount: "100" });
   await expect(preview.getByText("$0.01 won't split evenly, so the extra goes to you.")).toBeVisible();
   await expect(preview.locator("label").filter({ hasText: BEN })).toContainText("$33.33");
-  await preview.getByRole("button", { name: "Add cost" }).click();
-  await expect(preview).toHaveCount(0);
+  await preview.getByRole("button", { name: "Add expense" }).click();
+  await expect(olive).toHaveURL(/\?tab=money$/);
   const deposit = costCard(olive, "Deposit");
   await expect(deposit).toContainText("$100.00");
   await expect(deposit.locator("dl > div").filter({ hasText: "You" })).toContainText("$33.34");
@@ -177,15 +186,14 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   await expect(deposit.locator("dl > div").filter({ hasText: CLEO })).toContainText("$33.33");
 
   // S4-N1 and the amount refusals: nothing is rounded, and nothing saves.
-  await olive.getByRole("button", { name: "Add a cost" }).click();
   let sheet = await fillCost(olive, { description: "Bad", amount: "12.345" });
-  await sheet.getByRole("button", { name: "Add cost" }).click();
+  await sheet.getByRole("button", { name: "Add expense" }).click();
   await expect(sheet.getByText("Two decimals at most, like 12.34.")).toBeVisible();
-  await sheet.getByLabel(/^How much/).fill("0");
-  await sheet.getByRole("button", { name: "Add cost" }).click();
+  await sheet.getByLabel(/^Amount/).fill("0");
+  await sheet.getByRole("button", { name: "Add expense" }).click();
   await expect(sheet.getByText("Enter an amount above zero.")).toBeVisible();
-  await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(sheet).toHaveCount(0);
+  await olive.getByRole("link", { name: "Back to the trip" }).click();
+  await expect(olive).toHaveURL(/\?tab=money$/);
 
   // S4 steps 2-3: the same shares again, then a delete that asks first.
   await addCost(olive, { description: "Deposit", amount: "100" });
@@ -197,7 +205,6 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
 
   // S4 steps 4-6: an exact split has to add up before it can be sent.
   await ben.reload();
-  await ben.getByRole("button", { name: "Add a cost" }).click();
   sheet = await fillCost(ben, {
     description: "Dinner",
     amount: "90",
@@ -208,20 +215,20 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
     },
   });
   await expect(sheet.getByText("$10.00 still unassigned.", { exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Add cost" }).click();
+  await sheet.getByRole("button", { name: "Add expense" }).click();
   await expect(sheet.getByRole("alert")).toHaveText(
     "$10.00 still unassigned. Shares have to add up to $90.00.",
   );
   await sheet.getByLabel(`${CLEO}'s share`, { exact: true }).fill("40");
   await expect(sheet.getByText("$10.00 over.", { exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Add cost" }).click();
+  await sheet.getByRole("button", { name: "Add expense" }).click();
   await expect(sheet.getByRole("alert")).toHaveText(
     "$10.00 over. Shares have to add up to $90.00.",
   );
   await sheet.getByLabel(`${CLEO}'s share`, { exact: true }).fill("30");
   await expect(sheet.getByText("Adds up to $90.00.")).toBeVisible();
-  await sheet.getByRole("button", { name: "Add cost" }).click();
-  await expect(sheet).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Add expense" }).click();
+  await expect(ben).toHaveURL(/\?tab=money$/);
   await expect(costCard(ben, "Dinner")).toContainText("exact amounts");
 
   // S4-N5: Cleo didn't pay for or add it, and doesn't organize.
@@ -232,9 +239,9 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   // S4 step 7: an edit recomputes the shares.
   await olive.reload();
   await costCard(olive, "Deposit").getByRole("button", { name: "Edit Deposit" }).click();
-  const edit = olive.getByRole("dialog", { name: "Edit this cost" });
-  await expect(edit.getByLabel(/^How much/)).toHaveValue("100.00");
-  await edit.getByLabel(/^How much/).fill("120");
+  const edit = olive.getByRole("dialog", { name: "Edit this expense" });
+  await expect(edit.getByLabel(/^Amount/)).toHaveValue("100.00");
+  await edit.getByLabel(/^Amount/).fill("120");
   await edit.getByRole("button", { name: "Save changes" }).click();
   await expect(edit).toHaveCount(0);
   await expect(costCard(olive, "Deposit")).toContainText("$120.00");
@@ -245,7 +252,7 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   // S4 step 8: every cost gone, every balance zero.
   await deleteCost(olive, "Deposit");
   await deleteCost(olive, "Dinner");
-  await expect(olive.getByText("No costs yet.")).toBeVisible();
+  await expect(olive.getByText("No expenses yet.")).toBeVisible();
 
   // S5 fixture.
   await addCost(olive, { description: "Hotel deposit", amount: "90" });
@@ -284,8 +291,12 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
     ben.getByRole("button", { name: new RegExp(`^Mark as paid: ${CLEO}`) }),
   ).toHaveCount(0);
 
-  // S5 steps 4-5.
-  await markSuggested(ben, `Mark as paid: You pay ${OLIVE}, $14.00`);
+  // S5 steps 4-5. Ben uses the big button at the bottom.
+  await ben.getByRole("link", { name: "Pay my share" }).click();
+  await expect(ben.getByRole("heading", { level: 1, name: "Pay my share" })).toBeVisible();
+  await expect(ben.getByLabel(/^Amount/)).toHaveValue("14.00");
+  await ben.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(ben).toHaveURL(/\?tab=money$/);
   await expectBalance(ben, "You", "all square", "$0.00");
   await expect(ben.getByText("You're square.")).toBeVisible();
   await markSuggested(cleo, `Mark as paid: You pay ${OLIVE}, $34.00`);
@@ -327,6 +338,7 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
 
   // S7 step 1: refused, with the balance and a way to settle it.
   await cleo.reload();
+  await openTab(cleo, "Members");
   await cleo.getByRole("button", { name: "Leave trip" }).click();
   let dialog = cleo.getByRole("dialog", { name: `Leave ${tripName}?` });
   await dialog.getByRole("button", { name: "Leave trip" }).click();
@@ -340,6 +352,7 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
 
   // S7 step 2: the organizer can't remove someone who still owes.
   await olive.reload();
+  await openTab(olive, "Members");
   await olive.getByRole("button", { name: `Remove ${BEN}` }).click();
   dialog = olive.getByRole("dialog", { name: `Remove ${BEN}?` });
   await dialog.getByRole("button", { name: "Remove" }).click();
@@ -350,13 +363,15 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   // S7 step 3: Cleo pays through the manual form, then leaves.
-  await cleo.getByRole("button", { name: "Mark a payment" }).click();
-  sheet = cleo.getByRole("dialog", { name: "Mark as paid" });
+  await cleo.getByRole("link", { name: "Record another payment" }).click();
+  await expect(cleo.getByRole("heading", { name: "Record a payment" })).toBeVisible();
+  sheet = cleo.getByRole("main");
   await sheet.getByLabel("Who did you pay?").selectOption({ label: OLIVE });
-  await sheet.getByLabel(/^How much/).fill("34");
+  await sheet.getByLabel(/^Amount/).fill("34");
   await sheet.getByRole("button", { name: "Mark as paid" }).click();
-  await expect(sheet).toHaveCount(0);
+  await expect(cleo).toHaveURL(/\?tab=money$/);
   await expectBalance(cleo, "You", "all square", "$0.00");
+  await openTab(cleo, "Members");
   await cleo.getByRole("button", { name: "Leave trip" }).click();
   dialog = cleo.getByRole("dialog", { name: `Leave ${tripName}?` });
   await dialog.getByRole("button", { name: "Leave trip" }).click();
@@ -378,12 +393,14 @@ test("UAT-1 S4, S5, S7: a group splits costs, settles up and leaves", async ({
   await expect(olive.getByRole("heading", { name: /Who.s going · 2/ })).toBeVisible();
 
   // S7-N2 and S7-N5: Cleo's name stays on her taxi, marked, and the cost stays.
+  await openTab(olive, "Money");
   const taxi = costCard(olive, "Taxi");
   await expect(taxi).toContainText(`Paid by ${CLEO} (left)`);
-  await expect(taxi).toContainText("Someone on this cost has left the trip, so it stays as it is.");
+  await expect(taxi).toContainText("Someone on this expense has left the trip, so it stays as it is.");
   await expect(taxi.getByRole("button")).toHaveCount(0);
 
   // S7-N4: the trip can't be deleted while Ben still owes.
+  await openTab(olive, "Members");
   await olive.getByRole("button", { name: "Delete trip" }).click();
   dialog = olive.getByRole("dialog", { name: `Delete ${tripName}?` });
   await dialog.getByRole("button", { name: "Delete trip" }).click();
@@ -405,19 +422,19 @@ test("a long ledger still updates after every change", async ({ page: bob }) => 
   await expect(bob.getByRole("heading", { name: /^Hello, / })).toBeVisible();
   await bob.goto(AMALFI);
 
-  await expect(bob.getByText("36 costs", { exact: false })).toBeVisible();
-  await expect(bob.locator("#costs article")).toHaveCount(36);
-  await expect(bob.locator("#costs article:visible")).toHaveCount(5);
-  await bob.getByText("Show 31 older costs").click();
-  await expect(bob.locator("#costs article:visible")).toHaveCount(36);
+  await expect(bob.getByText("36 expenses", { exact: false })).toBeVisible();
+  await expect(bob.locator("#expenses article")).toHaveCount(36);
+  await expect(bob.locator("#expenses article:visible")).toHaveCount(5);
+  await bob.getByText("Show 31 older expenses").click();
+  await expect(bob.locator("#expenses article:visible")).toHaveCount(36);
 
   await addCost(bob, { description, amount: "45.50" });
-  await expect(bob.getByText("37 costs", { exact: false })).toBeVisible();
+  await expect(bob.getByText("37 expenses", { exact: false })).toBeVisible();
 
   // A partial payment records as entered.
   await bob.getByRole("button", { name: /^Mark as paid: You pay Alice Moreno/ }).click();
   const sheet = bob.getByRole("dialog", { name: "Mark as paid" });
-  await sheet.getByLabel(/^How much/).fill("1.00");
+  await sheet.getByLabel(/^Amount/).fill("1.00");
   await sheet.getByRole("button", { name: "Mark as paid" }).click();
   await expect(sheet).toHaveCount(0);
   const name = "Void: You paid Alice Moreno, $1.00";
@@ -425,7 +442,7 @@ test("a long ledger still updates after every change", async ({ page: bob }) => 
   await voidPayment(bob, name);
 
   await deleteCost(bob, description);
-  await expect(bob.getByText("36 costs", { exact: false })).toBeVisible();
+  await expect(bob.getByText("36 expenses", { exact: false })).toBeVisible();
 });
 
 // ADR 0002: money is for members only, even on a public trip.
@@ -445,6 +462,13 @@ test("someone outside a public trip gets no money from it", async ({ browser, pa
   await outsider.goto(JOSHUA_TREE);
   await expect(outsider.getByRole("heading", { name: "Joshua Tree climbing" })).toBeVisible();
   await expect(outsider.getByRole("heading", { name: /^Money/ })).toHaveCount(0);
+  await expect(outsider.getByRole("navigation", { name: "Trip sections" })).toHaveCount(0);
+  for (const path of ["expenses/new", "pay"]) {
+    await outsider.goto(`${JOSHUA_TREE}/${path}`);
+    await expect(outsider.getByRole("heading", { name: "Nothing here." })).toBeVisible();
+  }
+  await outsider.goto(JOSHUA_TREE);
+  await expect(outsider.getByRole("heading", { name: "Joshua Tree climbing" })).toBeVisible();
   const html = await outsider.content();
   expect(html).not.toContain("77.77");
   expect(html).not.toContain(description);

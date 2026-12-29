@@ -7,7 +7,16 @@
  * convex/trips.ts validate and answer with a status. The limits here mirror that so a form can say so up front.
  */
 
+import {
+  TRIP_DESTINATION_MAX,
+  TRIP_STAMP_MAX,
+  TRIP_VIBES,
+  TRIP_VIBES_MAX,
+} from "@/convex/lib/text";
 import { CURRENCIES, type CurrencyCode } from "@/lib/money";
+
+// One list and one set of limits, shared with the Convex functions.
+export { TRIP_DESTINATION_MAX, TRIP_STAMP_MAX, TRIP_VIBES, TRIP_VIBES_MAX };
 
 export const TRIP_NAME_MAX = 120;
 export const TRIP_DESCRIPTION_MAX = 2000;
@@ -33,7 +42,18 @@ export type TripDetails = {
   description: string | null;
   startDate: string | null;
   endDate: string | null;
+  destination: string | null;
+  vibes: string[];
+  stamp: string | null;
+  visibility: "private" | "unlisted" | "public";
 };
+
+/** Who can see a trip's page, in picker order. */
+export const TRIP_VISIBILITIES = [
+  { value: "private", label: "Private", hint: "Only the people on the trip." },
+  { value: "unlisted", label: "Unlisted", hint: "Also anyone on Jettison with the link." },
+  { value: "public", label: "Public", hint: "Anyone on Jettison can find it and ask to join." },
+] as const satisfies readonly { value: TripDetails["visibility"]; label: string; hint: string }[];
 
 /**
  * Read a submitted trip form: trim every field and turn blanks into `null`.
@@ -45,6 +65,12 @@ export function readTripDetails(formData: FormData): TripDetails {
     description: readText(formData, "description") || null,
     startDate: readText(formData, "start_date") || null,
     endDate: readText(formData, "end_date") || null,
+    destination: readText(formData, "destination") || null,
+    vibes: formData.getAll("vibe").filter((vibe) => typeof vibe === "string"),
+    stamp: readText(formData, "stamp") || null,
+    // Anything unexpected falls back to the closed setting.
+    visibility:
+      TRIP_VISIBILITIES.find(({ value }) => value === formData.get("visibility"))?.value ?? "private",
   };
 }
 

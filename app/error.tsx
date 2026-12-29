@@ -44,7 +44,7 @@ export default function RouteError({
         <button
           type="button"
           onClick={reset}
-          className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90"
+          className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90"
         >
           Try again
         </button>

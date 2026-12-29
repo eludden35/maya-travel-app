@@ -3,273 +3,214 @@ import Link from "next/link";
 import { BlockLink } from "@/app/_components/block-link";
 import { FollowButton } from "@/app/_components/follow-button";
 import { ModeratorLink } from "@/app/_components/moderator-link";
+import { AppShell } from "@/components/jettison/app-shell";
+import { Avatar } from "@/components/jettison/avatar";
+import { ForwardIcon, PlusIcon } from "@/components/jettison/icons";
+import { JtsnPostmark } from "@/components/jettison/jtsn-stamp";
+import {
+  ProfileSummary,
+  SideCard,
+  TravelCard,
+  UpcomingTrips,
+} from "@/components/jettison/side-cards";
+import { FeedPost } from "@/components/jettison/feed-post";
+import { StateCard, Suitcase } from "@/components/jettison/state-card";
+import { TripStamp } from "@/components/jettison/trip-cover";
 import { getBlockedProfileIds } from "@/lib/blocks";
 import { getFollowCounts } from "@/lib/follows";
 import {
   isSignedIn,
   listDiscoverableProfilesExcluding,
   requireProfile,
+  type DiscoverableProfile,
 } from "@/lib/profiles";
+import { getFeed } from "@/lib/posts";
 import { formatTripDates } from "@/lib/trip-dates";
-import { listTripsForViewer, type TripVisibility } from "@/lib/trips";
+import { splitTrips, todayIso } from "@/lib/trip-look";
+import { listTripCards, type TripCard } from "@/lib/trips";
 
 /**
- * Home / signed-in landing.
+ * Home. Signed out: a welcome with sign-in. Signed in: the next trip on top,
+ * then the feed: posts from the viewer's trips and the people they follow,
+ * newest first (no ranking). The side column has their trips and people to
+ * follow.
  *
- * Anonymous: marketing-flavored welcome with a sign-in CTA.
- *
- * Signed-in: greeting, follower / following counts, and a "People to follow"
- * section listing up to 10 other discoverable profiles with a FollowButton
- * each (Bead tripplanner-s3a.2). This is the smallest end-to-end slice that
- * exercises the follow graph from the UI layer. "Your trips" links each trip
- * to its page and offers "Plan a trip" (tripplanner-718); the trips-first
- * home with balances is tripplanner-2o5.9.
- *
- * The big "$0" numeral stays as a scaffold smoke-test for the Fraunces type
- * pairing and the Tailwind tokens; it is not a product surface yet.
- *
- * Onboarding gate: signed-in users without a Profile row are redirected to
- * `/onboarding/handle` by `requireProfile()`.
+ * Signed-in users without a profile go to `/onboarding/handle` first.
  */
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ before?: string | string[] }>;
+}) {
   if (!(await isSignedIn())) {
-    return <AnonymousWelcome />;
+    return <Welcome />;
   }
-
   const profile = await requireProfile();
 
-  // Fetch the caller's blocked-id set first; the discover query uses it to
-  // filter out blocked profiles. Two round-trips, but the home page is
-  // signed-in only and the blocked set is small (Bead tripplanner-s3a.16).
+  // Blocked ids first: the discover query filters by them.
   const blockedIds = await getBlockedProfileIds();
-
-  const [counts, discoverable, trips] = await Promise.all([
+  const { before: beforeParam } = await searchParams;
+  const before =
+    typeof beforeParam === "string" && /^\d{12,15}(\.\d+)?$/.test(beforeParam) ? Number(beforeParam) : null;
+  const [counts, discoverable, trips, feed] = await Promise.all([
     getFollowCounts(profile.id),
-    listDiscoverableProfilesExcluding(profile.id, 10, {
-      excludeIds: blockedIds,
-    }),
-    listTripsForViewer(profile.id, { limit: 5 }),
+    listDiscoverableProfilesExcluding(profile.id, 6, { excludeIds: blockedIds }),
+    listTripCards(),
+    getFeed(before),
   ]);
+  const { upcoming } = splitTrips(trips, todayIso());
+  const [next] = upcoming;
 
   return (
-    <main className="flex flex-1 flex-col items-center px-6 py-12 bg-paper text-ink">
-      <div className="w-full max-w-sm flex flex-col gap-10">
-        <header className="flex flex-col gap-2 text-center">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
-            Jettison
-          </p>
-          <h1 className="font-display text-4xl leading-tight">
-            Hello, {profile.display_name}
-          </h1>
-          <p className="text-secondary">
-            Signed in as @{profile.handle}.
-          </p>
-          <p className="font-mono text-sm text-secondary tabular-nums mt-1">
-            <span className="text-ink">{counts.followers}</span>{" "}
-            follower{counts.followers === 1 ? "" : "s"}
-            {" \u00b7 "}
-            <span className="text-ink">{counts.following}</span> following
-          </p>
+    <AppShell
+      profile={profile}
+      aside={
+        <>
+          <ProfileSummary profile={profile} trips={trips.length} counts={counts} />
+          <UpcomingTrips trips={upcoming.slice(0, 3)} />
+          <PeopleToFollow people={discoverable} />
+          <TravelCard />
+        </>
+      }
+    >
+      <div className="mx-auto flex max-w-2xl flex-col gap-5">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl leading-tight wrap-anywhere text-ink sm:text-4xl">
+              Hello, {profile.display_name}
+            </h1>
+            <p className="mt-1 text-sm text-secondary">
+              {upcoming.length === 0
+                ? "Nothing on the calendar yet."
+                : upcoming.length === 1
+                  ? "One trip coming up."
+                  : `${upcoming.length} trips coming up.`}
+            </p>
+          </div>
+          <Link
+            href="/trips/new"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember-deep px-5 text-sm font-medium text-paper hover:bg-ember-deep/90"
+          >
+            <PlusIcon className="h-4 w-4" />
+            Plan a trip
+          </Link>
         </header>
 
         {profile.is_moderator ? <ModeratorLink /> : null}
 
-        <section
-          aria-labelledby="your-trips"
-          className="flex flex-col gap-4"
-        >
-          <h2
-            id="your-trips"
-            className="font-mono text-xs uppercase tracking-[0.2em] text-secondary"
-          >
-            Your trips
-          </h2>
+        {next ? <NextTrip trip={next} /> : null}
 
-          {trips.length === 0 ? (
-            <p className="text-sm text-secondary text-center py-6">
-              No trips yet. Plan one and it will show up here.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {trips.map((t) => (
-                <li key={t.id}>
-                  <Link
-                    href={`/trips/${t.id}`}
-                    className="flex items-start gap-3 min-h-[44px] rounded-md border border-hairline bg-card p-3 hover:border-secondary"
-                  >
-                    <div className="flex flex-col min-w-0 flex-1 gap-1">
-                      <span className="font-display text-base leading-tight truncate">
-                        {t.name}
-                      </span>
-                      <span className="text-sm text-secondary">
-                        {formatTripDates(t.start_date, t.end_date)}
-                      </span>
-                      <span className="font-mono text-xs text-secondary tabular-nums">
-                        {t.memberCount}{" "}
-                        {t.memberCount === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-                    <VisibilityChip visibility={t.visibility} />
-                  </Link>
+        <section aria-labelledby="feed" className="flex flex-col gap-4">
+          <h2 id="feed" className="font-display text-xl text-ink">
+            {before ? "Earlier" : "Latest postcards"}
+          </h2>
+          {feed.posts.length > 0 ? (
+            <ol className="flex flex-col gap-5">
+              {feed.posts.map((post) => (
+                <li key={post.id}>
+                  <FeedPost post={post} />
                 </li>
               ))}
-            </ul>
-          )}
-
-          <Link
-            href="/trips/new"
-            className="w-full h-12 rounded-md bg-ember text-ink font-medium flex items-center justify-center hover:opacity-90"
-          >
-            Plan a trip
-          </Link>
+            </ol>
+          ) : feed.next === null && !before ? (
+            <StateCard icon={<Suitcase />} title={trips.length === 0 ? "Your first trip starts here." : "No postcards yet."}>
+              {trips.length === 0
+                ? "Plan one and invite your crew, or follow people to see what they share."
+                : "Posts from your trips and the people you follow show up here."}
+            </StateCard>
+          ) : null}
+          {feed.next !== null ? (
+            <Link
+              href={`/?before=${feed.next}`}
+              className="inline-flex min-h-11 items-center self-center rounded-md border border-hairline bg-paper px-5 text-sm font-medium hover:bg-card"
+            >
+              Show older posts
+            </Link>
+          ) : feed.posts.length > 0 ? (
+            <p className="py-4 text-center text-sm text-secondary">You&apos;re all caught up.</p>
+          ) : null}
         </section>
-
-        <section
-          aria-labelledby="people-to-follow"
-          className="flex flex-col gap-4"
-        >
-          <h2
-            id="people-to-follow"
-            className="font-mono text-xs uppercase tracking-[0.2em] text-secondary"
-          >
-            People to follow
-          </h2>
-
-          {discoverable.length === 0 ? (
-            <p className="text-sm text-secondary text-center py-6">
-              No one else is here yet — share Jettison with a friend who plans
-              trips.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {discoverable.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-center gap-3 rounded-md border border-hairline bg-card p-3"
-                >
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-display text-base leading-tight truncate">
-                      {p.display_name}
-                    </span>
-                    <span className="font-mono text-xs text-secondary truncate">
-                      @{p.handle}
-                    </span>
-                    {p.bio ? (
-                      <span className="text-sm text-secondary line-clamp-2 mt-1">
-                        {p.bio}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="flex flex-col items-end gap-2">
-                    <FollowButton
-                      profileId={p.id}
-                      profileHandle={p.handle}
-                      initiallyFollowing={p.isFollowing}
-                    />
-                    <BlockLink
-                      profileId={p.id}
-                      profileHandle={p.handle}
-                      initiallyBlocked={false}
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* Signature motif: oversized money numerals. Scaffold smoke-test. */}
-        <section
-          aria-label="Sample balance"
-          className="flex flex-col items-center gap-1"
-        >
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
-            You owe
-          </p>
-          <p className="font-display text-7xl leading-none tabular-nums text-ink">
-            $0
-          </p>
-          <p className="text-sm text-secondary">
-            across <span className="font-mono">0</span> trips
-          </p>
-        </section>
-
-        <form action="/auth/sign-out" method="post" className="w-full">
-          <button
-            type="submit"
-            className="w-full h-12 rounded-md bg-ink text-paper font-medium hover:opacity-90"
-          >
-            Sign out
-          </button>
-        </form>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
-// Visibility chip uses existing color tokens only — no new tokens. Each pill
-// carries its own visible label so meaning never depends on color alone.
-const VISIBILITY_CHIP: Record<
-  TripVisibility,
-  { label: string; className: string }
-> = {
-  private: {
-    label: "Private",
-    className: "bg-paper border border-hairline text-secondary",
-  },
-  unlisted: {
-    label: "Unlisted",
-    className: "bg-card border border-hairline text-ink",
-  },
-  public: {
-    label: "Public",
-    className: "bg-ember/10 border border-ember/30 text-ink",
-  },
-};
-
-function VisibilityChip({ visibility }: { visibility: TripVisibility }) {
-  const chip = VISIBILITY_CHIP[visibility];
+/** The strip pinned above the feed. */
+function NextTrip({ trip }: { trip: TripCard }) {
   return (
-    <span
-      className={`shrink-0 font-mono text-[10px] uppercase tracking-[0.15em] px-2 py-1 rounded ${chip.className}`}
+    <Link
+      href={`/trips/${trip.id}`}
+      className="group flex items-center gap-4 rounded-xl border border-hairline bg-paper p-3 hover:border-ember/40 sm:p-4"
     >
-      {chip.label}
-    </span>
+      <TripStamp trip={trip} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-secondary">Next up</span>
+        <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember-deep sm:text-xl">
+          {trip.name}
+        </span>
+        <span className="block truncate text-sm text-secondary">
+          {formatTripDates(trip.start_date, trip.end_date)}
+        </span>
+      </span>
+      <ForwardIcon className="h-4 w-4 shrink-0 text-secondary" />
+    </Link>
   );
 }
 
-function AnonymousWelcome() {
+function PeopleToFollow({ people }: { people: DiscoverableProfile[] }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-12 bg-paper text-ink">
-      <div className="w-full max-w-sm flex flex-col items-center gap-10 text-center">
-        <header className="flex flex-col gap-2">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
-            Jettison
-          </p>
-          <h1 className="font-display text-4xl leading-tight">Welcome</h1>
+    <SideCard id="people-to-follow" title="People to follow">
+      {people.length === 0 ? (
+        <p className="text-sm text-secondary">
+          No one else is here yet. Share Jettison with a friend who plans trips.
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-hairline">
+          {people.map((person) => (
+            <li key={person.id} className="flex items-center gap-3 py-3">
+              <Link href={`/profile/${person.handle}`} className="group flex min-w-0 flex-1 items-center gap-3">
+                <Avatar id={person.id} name={person.display_name} src={person.avatar_url} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-ink group-hover:text-ember-deep">
+                    {person.display_name}
+                  </span>
+                  <span className="block truncate text-xs text-secondary">@{person.handle}</span>
+                </span>
+              </Link>
+              <span className="flex flex-col items-end gap-1">
+                <FollowButton
+                  profileId={person.id}
+                  profileHandle={person.handle}
+                  initiallyFollowing={person.isFollowing}
+                />
+                <BlockLink profileId={person.id} profileHandle={person.handle} initiallyBlocked={false} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SideCard>
+  );
+}
+
+function Welcome() {
+  return (
+    <main className="paper-grain flex flex-1 flex-col items-center justify-center px-6 py-16 text-ink">
+      <div className="flex w-full max-w-md flex-col items-center gap-8 text-center">
+        <JtsnPostmark size={96} className="-rotate-6" />
+        <header className="flex flex-col gap-3">
+          <p className="font-display text-2xl">Jettison</p>
+          <h1 className="font-display text-4xl leading-tight text-balance sm:text-5xl">
+            Group trips, planned together and settled fairly.
+          </h1>
           <p className="text-secondary">
-            Sign in to see your trips and balances.
+            Plan with the people you know, and split the money so no one fronts
+            the bill.
           </p>
         </header>
-
-        <section
-          aria-label="Sample balance"
-          className="flex flex-col items-center gap-1"
-        >
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
-            You owe
-          </p>
-          <p className="font-display text-7xl leading-none tabular-nums text-ink">
-            $0
-          </p>
-          <p className="text-sm text-secondary">
-            across <span className="font-mono">0</span> trips
-          </p>
-        </section>
-
         <Link
           href="/auth/sign-in"
-          className="w-full h-12 rounded-md bg-ember text-ink font-medium flex items-center justify-center hover:opacity-90"
+          className="flex h-12 w-full max-w-xs items-center justify-center rounded-md bg-ember-deep font-medium text-paper hover:bg-ember-deep/90"
         >
           Sign in
         </Link>

@@ -23,10 +23,18 @@
   --color-card: #f1ebe0; /* raised surfaces — one step above paper */
   --color-paper: #faf7f2; /* app background */
   --color-ember: #d9531e; /* single confident accent — CTAs, brand moments */
+  --color-ember-deep: #bf4515; /* ember under or as small text: 4.8:1 on paper */
   --color-success: #3f7a4d; /* deep moss, not Slack-green */
   --color-warning: #c8862a; /* amber, not neon */
   --color-error: #b8362e; /* warm red, not pure red */
   --color-info: #3d6280; /* slate-blue, used sparingly */
+  --color-ember-soft: #f4d9c8; /* the current place in navigation */
+
+  /* Atmosphere: postmarks and the illustrated covers. */
+  --color-stamp: #c8b89a;
+  --color-map: #ede1c8;
+  --color-map-water: #c9d8df;
+  --color-map-land: #e9dcc1;
 
   /* Type — Fraunces (display) + Inter (text) + JetBrains Mono (money tables). */
   --font-display: var(--font-fraunces), ui-serif, Georgia, "Times New Roman", serif;
@@ -76,12 +84,43 @@
     linear-gradient(black 0 0) top / 100% calc(100% - var(--scallop)) no-repeat;
 }
 
+/* A faint paper grain, for warmth without heavy borders. */
+@utility paper-grain {
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(rgb(122 95 60 / 0.06) 1px, transparent 1px),
+    radial-gradient(rgb(122 95 60 / 0.04) 1px, transparent 1px);
+  background-size: 24px 24px, 13px 13px;
+  background-position: 0 0, 6px 6px;
+}
+
+@utility card-grain {
+  background-color: var(--color-card);
+  background-image: radial-gradient(rgb(122 95 60 / 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/*
+ * Room for the fixed tab bar on phones and tablets. `--tab-bar` is its height
+ * wherever it shows and 0 elsewhere, so a sticky action bar can sit on top of
+ * it (`bottom-(--tab-bar)`) and the footer never hides behind it.
+ */
+:root {
+  --tab-bar: 0px;
+}
+@media (width < 64rem) {
+  :root:has([data-tab-bar]) {
+    --tab-bar: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
 /*
  * Base layer — keep deliberately small. Component patterns belong in
  * components/ as their own files, not as utility soup here.
  */
 @layer base {
   body {
+    padding-bottom: var(--tab-bar);
     background-color: var(--color-paper);
     color: var(--color-body);
     font-family: var(--font-sans);

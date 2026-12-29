@@ -50,6 +50,10 @@ async function trip(
     startDate: string;
     endDate: string;
     visibility: "private" | "public";
+    destination?: string;
+    lat?: number;
+    lng?: number;
+    vibes?: string[];
   },
   members: Id<"users">[],
 ): Promise<Id<"trips">> {
@@ -125,13 +129,26 @@ export const run = internalMutation({
         startDate: "2026-12-04",
         endDate: "2026-12-07",
         visibility: "private",
+        destination: "Lisbon, Portugal",
+        lat: 38.7078,
+        lng: -9.1366,
+        vibes: ["City", "Food", "Slow"],
       },
       [bob],
     );
     await trip(
       ctx,
       alice,
-      { name: "Joshua Tree climbing", startDate: "2027-03-12", endDate: "2027-03-15", visibility: "public" },
+      {
+        name: "Joshua Tree climbing",
+        startDate: "2027-03-12",
+        endDate: "2027-03-15",
+        visibility: "public",
+        destination: "Joshua Tree, California",
+        lat: 34.1347,
+        lng: -116.3131,
+        vibes: ["Desert", "Hike", "Stars"],
+      },
       [],
     );
     await ctx.db.insert("tripPosts", {
@@ -154,9 +171,22 @@ export const run = internalMutation({
         startDate: "2027-06-10",
         endDate: "2027-06-17",
         visibility: "private",
+        destination: "Amalfi, Italy",
+        lat: 40.634,
+        lng: 14.6027,
+        vibes: ["Coast", "Food", "Family"],
       },
       [bob],
     );
+    for (const moment of [
+      { title: "Ferry to Positano", date: "2027-06-10", time: "09:10", place: "Salerno pier" },
+      { title: "Villa check-in", date: "2027-06-10", time: "15:00", place: "Praiano" },
+      { title: "Path of the Gods", date: "2027-06-12", time: "07:30", place: "Bomerano", note: "Three hours. Start before the heat." },
+      { title: "Lemon tasting", date: "2027-06-13", place: "Minori" },
+      { title: "Rent scooters" },
+    ]) {
+      await ctx.db.insert("tripMoments", { tripId: amalfi, createdBy: alice, ...moment });
+    }
     for (let n = 26; n >= 1; n--) {
       await ctx.db.insert("tripPosts", {
         tripId: amalfi,

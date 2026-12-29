@@ -38,15 +38,19 @@ test("a new tester signs in, onboards, follows someone and plans a trip", async 
   await page.getByRole("link", { name: "Plan a trip" }).click();
   await expect(page).toHaveURL(/\/trips\/new$/);
   await page.getByLabel("Trip name").fill(`Lisbon ${suffix}`);
+  await page.getByLabel("Destination").fill("Lisbon, Portugal");
+  await page.getByText("City", { exact: true }).click();
   await page.getByLabel("Starts").fill("2026-12-04");
   await page.getByLabel("Ends").fill("2026-12-07");
   await page.getByLabel("Currency").selectOption("EUR");
   await page.getByRole("button", { name: "Create trip" }).click();
 
-  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/);
-  const tripUrl = page.url();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-z]{32}\?tab=members$/);
+  const tripUrl = page.url().split("?")[0]!;
   await expect(page.getByRole("heading", { level: 1, name: `Lisbon ${suffix}` })).toBeVisible();
   await expect(page.getByText(/^Private trip · EUR$/)).toBeVisible();
+  await expect(page.getByText("Lisbon, Portugal", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Vibes" })).toHaveText("City");
   await expect(page.getByText(/^Dec 4\s–\s7, 2026$/)).toBeVisible();
   await expect(page.getByText("Organizer", { exact: true })).toBeVisible();
 
@@ -56,7 +60,8 @@ test("a new tester signs in, onboards, follows someone and plans a trip", async 
   await expect(page).toHaveURL(tripUrl);
   await expect(page.getByRole("heading", { level: 1, name: `Porto ${suffix}` })).toBeVisible();
 
-  await page.getByRole("link", { name: "Your trips" }).click();
+  // Find it from the tab bar.
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Trips" }).click();
   await page.getByRole("link", { name: new RegExp(`Porto ${suffix}`) }).click();
   await expect(page).toHaveURL(tripUrl);
 
@@ -68,12 +73,13 @@ test("a new tester signs in, onboards, follows someone and plans a trip", async 
   await expect(outsider.getByText(`Porto ${suffix}`)).toHaveCount(0);
   await signedOut.close();
 
+  await page.getByRole("link", { name: "Members" }).click();
   await page.getByRole("button", { name: "Delete trip" }).click();
   await page
     .getByRole("dialog", { name: `Delete Porto ${suffix}?` })
     .getByRole("button", { name: "Delete trip" })
     .click();
-  await expect(page.getByRole("heading", { name: "Hello, E2E Tester" })).toBeVisible();
+  await expect(page).toHaveURL(/\/trips$/);
   await expect(page.getByRole("link", { name: new RegExp(`Porto ${suffix}`) })).toHaveCount(0);
 
   await page.goto(tripUrl);

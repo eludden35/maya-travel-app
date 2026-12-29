@@ -12,7 +12,7 @@ import { requestSignInCode, verifySignInCode } from "@/app/auth/actions";
 const inputClasses =
   "h-12 px-3 rounded-md border border-hairline bg-card text-ink focus-visible:outline-2 focus-visible:outline-ember";
 const primaryButtonClasses =
-  "h-12 rounded-md bg-ember text-ink font-medium disabled:opacity-60";
+  "h-12 rounded-md bg-ember-deep text-paper font-medium disabled:opacity-60";
 
 export function EmailForm({ next }: { next: string | null }) {
   const [pending, startTransition] = useTransition();

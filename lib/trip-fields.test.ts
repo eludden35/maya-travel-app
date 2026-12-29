@@ -8,6 +8,8 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
+const NO_LOOK = { destination: null, vibes: [], stamp: null, visibility: "private" };
+
 describe("readTripDetails", () => {
   it("trims every field", () => {
     expect(
@@ -24,13 +26,31 @@ describe("readTripDetails", () => {
       description: "Port wine and tiles.",
       startDate: "2026-12-04",
       endDate: "2026-12-07",
+      ...NO_LOOK,
+    });
+  });
+
+  it("reads the destination, vibes and stamp", () => {
+    const data = form({ name: "Porto", destination: " Porto, Portugal ", stamp: " OPO " });
+    data.append("vibe", "City");
+    data.append("vibe", "Food");
+    expect(readTripDetails(data)).toMatchObject({
+      destination: "Porto, Portugal",
+      vibes: ["City", "Food"],
+      stamp: "OPO",
     });
   });
 
   it("turns blank optional fields into null", () => {
     expect(
       readTripDetails(form({ name: "Porto", description: "   ", start_date: "", end_date: "" })),
-    ).toEqual({ name: "Porto", description: null, startDate: null, endDate: null });
+    ).toEqual({
+      name: "Porto",
+      description: null,
+      startDate: null,
+      endDate: null,
+      ...NO_LOOK,
+    });
   });
 
   it("reads missing fields as empty", () => {
@@ -39,6 +59,7 @@ describe("readTripDetails", () => {
       description: null,
       startDate: null,
       endDate: null,
+      ...NO_LOOK,
     });
     expect(readTripCurrency(new FormData())).toBe("");
   });

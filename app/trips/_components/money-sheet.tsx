@@ -19,7 +19,7 @@ export function useFinishSheet() {
 }
 
 /**
- * The bottom sheet behind Add a cost, Edit and Mark as paid (Bead
+ * The bottom sheet behind Edit and Mark as paid (Bead
  * tripplanner-2o5.5). A native modal <dialog>: showModal() traps focus, Escape
  * closes it and focus returns to the trigger. Its contents mount only while
  * it's open, so a long list of costs doesn't carry a form per row, and every
@@ -35,7 +35,7 @@ export function MoneySheet({
   title,
   children,
 }: {
-  trigger: string;
+  trigger: ReactNode;
   triggerAriaLabel?: string;
   triggerClassName: string;
   title: string;

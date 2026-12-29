@@ -17,12 +17,17 @@ function assertTestDeployment() {
   }
 }
 
-/** A fresh sign-in code for `email` (it replaces any code already sent). */
+/**
+ * A fresh sign-in code for `email` (it replaces any code already sent). Clears
+ * the address's send counter first: the suite signs the same seeded people in
+ * more often than the limit of 5 codes in 15 minutes allows.
+ */
 export const issueSignInCode = internalMutation({
   args: { email: v.string() },
   returns: v.string(),
   handler: async (ctx, { email }) => {
     assertTestDeployment();
+    await ctx.runMutation(components.emailCode.challenges.forgetSends, { email });
     const started = await ctx.runMutation(components.emailCode.challenges.start, { email });
     if (!started.ok) throw new Error(`could not issue a code: ${started.error}`);
     return started.code;
@@ -57,10 +62,19 @@ const APP_TABLES: TableNames[] = [
   "expenseShares",
   "settlements",
   "tripInvites",
+  "tripMoments",
+  "joinRequests",
+  "places",
+  "placePace",
   "tripPosts",
+  "comments",
+  "notifications",
+  "conversations",
+  "conversationMembers",
+  "messages",
+  "reactions",
   "reports",
   "images",
-  "moderationDecisions",
 ];
 
 /**

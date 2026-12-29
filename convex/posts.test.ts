@@ -95,10 +95,10 @@ describe("reports", () => {
     const { olivia, mia, mod, tripId } = await setup(t);
     const { postId } = await as(t, mia).mutation(api.posts.create, { tripId, body: "rude" });
     await as(t, olivia).mutation(api.posts.report, { postId: postId!, reason: "spam" });
-    expect(await as(t, olivia).query(api.posts.listReports, { open: true })).toEqual([]);
-    expect(await as(t, olivia).query(api.posts.countOpenReports, {})).toBe(0);
-    expect(await as(t, mod).query(api.posts.countOpenReports, {})).toBe(1);
-    const [row] = await as(t, mod).query(api.posts.listReports, { open: true });
+    expect(await as(t, olivia).query(api.reports.list, { open: true })).toEqual([]);
+    expect(await as(t, olivia).query(api.reports.countOpen, {})).toBe(0);
+    expect(await as(t, mod).query(api.reports.countOpen, {})).toBe(1);
+    const [row] = await as(t, mod).query(api.reports.list, { open: true });
     expect(row).toMatchObject({
       reason: "spam",
       status: "open",
@@ -110,7 +110,7 @@ describe("reports", () => {
       decided_by_handle: null,
     });
     expect(
-      await as(t, olivia).mutation(api.posts.decideReport, { reportId: row!.id, decision: "resolve" }),
+      await as(t, olivia).mutation(api.reports.decide, { reportId: row!.id, decision: "resolve" }),
     ).toBe("not_found");
   });
 
@@ -124,17 +124,17 @@ describe("reports", () => {
     const { postId } = await as(t, mia).mutation(api.posts.create, { tripId, body: "rude" });
     await as(t, olivia).mutation(api.posts.report, { postId: postId!, reason: "harassment" });
     await as(t, dave).mutation(api.posts.report, { postId: postId!, reason: "hate" });
-    const [first] = await as(t, mod).query(api.posts.listReports, { open: true });
+    const [first] = await as(t, mod).query(api.reports.list, { open: true });
     expect(
-      await as(t, mod).mutation(api.posts.decideReport, { reportId: first!.id, decision: "resolve", note: "gone" }),
+      await as(t, mod).mutation(api.reports.decide, { reportId: first!.id, decision: "resolve", note: "gone" }),
     ).toBe("ok");
-    expect(await as(t, mod).query(api.posts.countOpenReports, {})).toBe(0);
+    expect(await as(t, mod).query(api.reports.countOpen, {})).toBe(0);
     expect(await as(t, olivia).query(api.posts.tripPosts, { tripId })).toEqual([]);
     expect(await as(t, mia).query(api.posts.tripPosts, { tripId })).toMatchObject([{ taken_down: true, is_own: true }]);
     expect(
-      await as(t, mod).mutation(api.posts.decideReport, { reportId: first!.id, decision: "dismiss" }),
+      await as(t, mod).mutation(api.reports.decide, { reportId: first!.id, decision: "dismiss" }),
     ).toBe("already_decided");
-    const decided = await as(t, mod).query(api.posts.listReports, { open: false });
+    const decided = await as(t, mod).query(api.reports.list, { open: false });
     expect(decided).toHaveLength(2);
     expect(decided[0]).toMatchObject({ status: "resolved", decided_by_handle: "mod", target_state: "taken_down" });
   });
@@ -144,9 +144,9 @@ describe("reports", () => {
     const { olivia, mia, mod, tripId } = await setup(t);
     const { postId } = await as(t, mia).mutation(api.posts.create, { tripId, body: "x" });
     await as(t, olivia).mutation(api.posts.report, { postId: postId!, reason: "other" });
-    const [row] = await as(t, mod).query(api.posts.listReports, { open: true });
-    await as(t, mod).mutation(api.posts.decideReport, { reportId: row!.id, decision: "dismiss", note: "fine" });
+    const [row] = await as(t, mod).query(api.reports.list, { open: true });
+    await as(t, mod).mutation(api.reports.decide, { reportId: row!.id, decision: "dismiss", note: "fine" });
     // No public function returns reports to a non-moderator at all.
-    expect(await as(t, olivia).query(api.posts.listReports, { open: false })).toEqual([]);
+    expect(await as(t, olivia).query(api.reports.list, { open: false })).toEqual([]);
   });
 });

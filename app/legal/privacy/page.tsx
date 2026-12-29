@@ -5,6 +5,7 @@
 // on purpose. See `.cursor/plans/s3a17_legal_pages.plan.md`.
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const LAST_UPDATED = "2026-12-19";
@@ -55,6 +56,11 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong className="font-medium text-ink">Your avatar.</strong>{" "}
               Stored only after EXIF GPS metadata is stripped on upload.
+            </li>
+            <li>
+              <strong className="font-medium text-ink">Messages.</strong>{" "}
+              What you write to other people. Only the two of you can read
+              it, unless one of you reports a message.
             </li>
             <li>
               <strong className="font-medium text-ink">Trip data.</strong>{" "}
@@ -122,12 +128,13 @@ export default function PrivacyPolicyPage() {
             </strong>{" "}
             no matter what — this is the hard rule from{" "}
             <span className="font-mono text-xs text-ink">ADR 0002</span>. A
-            public trip shares its itinerary, posts, and photos at the
+            public trip shares its name, dates, description, and the posts its members make public at the
             visibility you set; it never shares the amounts.
           </p>
           <p>
-            Public trip posts and photos are visible per the trip&rsquo;s
-            visibility setting. Your follower and following lists are
+            Each post is visible to the people on the trip and to the audience
+            its author picks: just the trip, their followers, or everyone on
+            Jettison. Your follower and following lists are
             visible to anyone who can see your profile. Your handle and
             display name are public; your email is not.
           </p>
@@ -152,35 +159,36 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="font-medium text-ink">Resend</strong> —
-              sign-in code emails, and notification emails later.
+              sign-in code emails.
             </li>
             <li>
-              <strong className="font-medium text-ink">
-                CSAM scanning vendor (TBD)
-              </strong>{" "}
-              — automated scanning of every uploaded image before review.
+              <strong className="font-medium text-ink">OpenStreetMap</strong> —
+              turns a trip&rsquo;s destination into a point on the map. It gets
+              the destination only, not the trip or who is on it.
+            </li>
+            <li>
+              <strong className="font-medium text-ink">OpenFreeMap</strong> —
+              the map&rsquo;s background. When you open the map, your browser
+              loads it from them, so they see your IP address.
             </li>
           </ul>
           <p>
-            The image moderation queue is staffed by Jettison employees and
-            contractors under NDA; reviewed images are not shared with any
-            third party except as required to fulfill a CSAM report.
+            Moderators see content that someone reported, who wrote it and who
+            reported it. We don&rsquo;t share it with anyone else unless the
+            law requires it.
           </p>
         </Section>
 
         <Section number="06" heading="Your rights">
           <p>
-            You can export your data and delete your account from{" "}
-            <span className="font-mono text-xs text-ink">Settings → Account</span>.
-            Deleting your account removes your profile, posts, and follow
-            edges; expense rows on shared trips remain in the trip ledger so
-            the other members&rsquo; balances stay correct, but they are
-            anonymized to your former handle.
-          </p>
-          <p className="text-secondary text-sm">
-            Export and self-serve deletion are placeholder until the
-            settings surface ships; in the meantime, write to the privacy
-            inbox below.
+            You can download your data and delete your account from{" "}
+            <Link href="/settings/account" className="text-ink underline underline-offset-4">
+              Account
+            </Link>
+            . Deleting removes your profile, photos, posts, comments, messages
+            and follows. Expenses and payments on shared trips stay in the
+            trip&rsquo;s ledger, without your name, so the other
+            members&rsquo; balances stay correct. Reports stay too, unnamed.
           </p>
         </Section>
 
@@ -233,7 +241,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
         Section {number}
       </p>
       <h2 className="font-display text-xl sm:text-2xl leading-snug">

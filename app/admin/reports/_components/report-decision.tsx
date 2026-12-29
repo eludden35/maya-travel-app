@@ -15,12 +15,15 @@ import { DECISION_NOTE_MAX } from "@/lib/post-fields";
 export function ReportDecision({
   action,
   subject,
-  noteIsUp,
+  isUp,
+  effect,
 }: {
   action: (state: DecisionState, formData: FormData) => Promise<DecisionState>;
-  /** Names the note in button labels, e.g. "Bob's note". */
+  /** Names the note in button labels, e.g. "Bob's post". */
   subject: string;
-  noteIsUp: boolean;
+  isUp: boolean;
+  /** What taking it down does. */
+  effect: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   const [note, setNote] = useState("");
@@ -42,6 +45,7 @@ export function ReportDecision({
           className="rounded-md border border-hairline bg-paper p-3 text-ink focus-visible:outline-2 focus-visible:outline-ember"
         />
       </div>
+      {isUp ? <p className="text-sm text-secondary">{effect}</p> : null}
       {state.error ? (
         <p role="alert" className="text-sm text-error">
           {state.error}
@@ -63,10 +67,10 @@ export function ReportDecision({
           name="decision"
           value="resolve"
           disabled={pending}
-          aria-label={noteIsUp ? `Take down ${subject}` : `Mark the report on ${subject} resolved`}
+          aria-label={isUp ? `Take down ${subject}` : `Mark the report on ${subject} resolved`}
           className="h-12 rounded-md bg-error text-paper font-medium hover:opacity-90 disabled:opacity-60"
         >
-          {noteIsUp ? "Take down" : "Mark resolved"}
+          {isUp ? "Take down" : "Mark resolved"}
         </button>
       </div>
     </form>

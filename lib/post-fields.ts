@@ -18,6 +18,11 @@ export type ReportReason =
   | "other";
 
 export const POST_BODY_MAX = 2000;
+export const MESSAGE_MAX = 2000;
+export const COMMENT_MAX = 500;
+export const CAPTION_MAX = 220;
+export const ALT_MAX = 250;
+export const PHOTOS_MAX = 10;
 export const REPORT_NOTE_MAX = 500;
 export const DECISION_NOTE_MAX = 1000;
 
@@ -45,6 +50,38 @@ export type ReportDecision = "resolve" | "dismiss";
 export function readPostBody(formData: FormData): string {
   const value = formData.get("body");
   return typeof value === "string" ? value : "";
+}
+
+/**
+ * A submitted postcard: its uploaded photos, audience and moment. `null` when
+ * the form was tampered with; Convex checks what the ids mean.
+ */
+export function readPostcard(formData: FormData): {
+  photos: { imageId: string; alt: string }[];
+  audience: "trip" | "followers" | "public";
+  momentId: string | null;
+} | null {
+  let photos: unknown;
+  try {
+    photos = JSON.parse(readText(formData, "photos") || "[]");
+  } catch {
+    return null;
+  }
+  const isPhoto = (value: unknown): value is { imageId: string; alt: string } =>
+    typeof value === "object" &&
+    value !== null &&
+    "imageId" in value &&
+    "alt" in value &&
+    typeof value.imageId === "string" &&
+    typeof value.alt === "string";
+  if (!Array.isArray(photos) || !photos.every(isPhoto)) return null;
+  const audience = readText(formData, "audience");
+  return {
+    photos: photos.map(({ imageId, alt }) => ({ imageId, alt })),
+    // Anything unexpected falls back to the smallest audience.
+    audience: audience === "followers" || audience === "public" ? audience : "trip",
+    momentId: readText(formData, "moment_id") || null,
+  };
 }
 
 /** A submitted report: its reason, and its note or `null` when blank. */

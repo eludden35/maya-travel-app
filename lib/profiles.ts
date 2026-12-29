@@ -28,13 +28,14 @@ export type ProfileRow = {
   bio: string | null;
   is_moderator: boolean;
   is_discoverable: boolean;
+  avatar_url: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type DiscoverableProfile = Pick<
   ProfileRow,
-  "id" | "handle" | "display_name" | "bio"
+  "id" | "handle" | "display_name" | "bio" | "avatar_url"
 > & { isFollowing: boolean };
 
 export type CompleteOnboardingResult =
@@ -215,4 +216,34 @@ export async function listDiscoverableProfilesExcluding(
     { limit, excludeIds: opts.excludeIds ?? [] },
     "listDiscoverableProfilesExcluding",
   );
+}
+
+/** Use one of the caller's uploads as their profile photo, or `null` for none. */
+export async function setAvatar(imageId: string | null): Promise<boolean> {
+  return (await runMutation(api.profiles.setAvatar, { imageId }, "setAvatar")) === "ok";
+}
+
+/** Someone's profile page. */
+export type ProfilePage = Pick<
+  ProfileRow,
+  "id" | "handle" | "display_name" | "bio" | "avatar_url" | "created_at"
+> & {
+  followers: number;
+  following: number;
+  relation: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    followsYou: boolean;
+    isBlocking: boolean;
+    isMuting: boolean;
+    reportedByMe: boolean;
+  };
+};
+
+/**
+ * The profile behind `/profile/[handle]`. `null` when nobody has the handle
+ * or that person blocked the viewer; the two look the same on purpose.
+ */
+export async function getProfileByHandle(handle: string): Promise<ProfilePage | null> {
+  return await readQuery(api.profiles.byHandle, { handle }, "getProfileByHandle");
 }

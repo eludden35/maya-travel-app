@@ -9,10 +9,22 @@ import {
 } from "react";
 
 import type { PaymentFormState } from "@/app/_actions/trip-money-actions";
-import type { SheetMember } from "@/app/trips/_components/expense-sheet";
+import {
+  BIG_ACTION,
+  PAGE_ACTIONS,
+  SHEET_ACTIONS,
+  type SheetMember,
+} from "@/app/trips/_components/expense-sheet";
 import { MoneySheet, useFinishSheet } from "@/app/trips/_components/money-sheet";
+import { ArrowIcon } from "@/components/jettison/icons";
 import { readPaymentForm, type PaymentField } from "@/lib/expense-fields";
-import { toMoneyInput, type CurrencyCode } from "@/lib/money";
+import {
+  currencySymbol,
+  formatMoney,
+  parseMoney,
+  toMoneyInput,
+  type CurrencyCode,
+} from "@/lib/money";
 
 type RecordPayment = (
   state: PaymentFormState,
@@ -28,7 +40,7 @@ export type SuggestedDraft = {
 };
 
 const FIELD =
-  "rounded-md border border-hairline bg-card text-ink focus-visible:outline-2 focus-visible:outline-ember";
+  "rounded-lg border border-hairline bg-paper text-ink focus-visible:outline-2 focus-visible:outline-ember";
 
 /**
  * Mark as paid (Bead tripplanner-2o5.5; test plan S5). From a suggested
@@ -74,13 +86,16 @@ export function PaymentSheet({
   );
 }
 
-function PaymentForm({
+/** The form itself: in a sheet, or on /trips/[id]/pay. */
+export function PaymentForm({
   action,
   currency,
   viewerId,
   others,
   suggestion,
+  layout = "sheet",
 }: {
+  layout?: "sheet" | "page";
   action: RecordPayment;
   currency: CurrencyCode;
   viewerId: string;
@@ -109,6 +124,7 @@ function PaymentForm({
     }
   }, [state.saved, finish]);
 
+  const typed = parseMoney(amountText, currency);
   const shownError = problem ?? state.error;
   const amountError = shownError?.field === "amount" ? shownError.message : null;
   const otherError = shownError && shownError.field !== "amount" ? shownError.message : null;
@@ -132,25 +148,30 @@ function PaymentForm({
     }
   };
 
+  const page = layout === "page";
+  const symbol = currencySymbol(currency);
+
   return (
     <form
       action={formAction}
       onSubmit={check}
       noValidate
-      className="flex flex-col gap-6 px-6 pt-5"
+      className={page ? "flex flex-col gap-5" : "flex flex-col gap-6 px-6 pt-5"}
     >
       <input type="hidden" name="from_id" value={fromId} />
       <input type="hidden" name="to_id" value={toId} />
 
       {suggestion ? (
-        <p className="font-display text-xl leading-snug wrap-anywhere">
-          {suggestion.summary}
-        </p>
+        page ? null : (
+          <p className="font-display text-xl leading-snug wrap-anywhere">
+            {suggestion.summary}
+          </p>
+        )
       ) : (
         <>
-          <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
-            <legend className="mb-1 text-sm text-secondary">Which way did it go?</legend>
-            <div className="grid grid-cols-2 gap-1 rounded-md bg-card p-1">
+          <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+            <legend className="mb-1.5 text-sm font-medium text-ink">Which way did it go?</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-card p-1">
               <DirectionChoice
                 label="I paid"
                 value="paid"
@@ -165,8 +186,8 @@ function PaymentForm({
               />
             </div>
           </fieldset>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-person`} className="text-sm text-secondary">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-person`} className="text-sm font-medium text-ink">
               {direction === "paid" ? "Who did you pay?" : "Who paid you?"}
             </label>
             <select
@@ -186,27 +207,37 @@ function PaymentForm({
         </>
       )}
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-amount`} className="text-sm text-secondary">
-          How much, in {currency}?
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-amount`} className="text-sm font-medium text-ink">
+          {page && suggestion ? "Amount paid" : "Amount"}{" "}
+          <span className="font-normal text-secondary">in {currency}</span>
         </label>
-        <input
-          id={`${id}-amount`}
-          name="amount"
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          enterKeyHint="done"
-          value={amountText}
-          onChange={(event) => {
-            setProblem(null);
-            setAmountText(event.target.value);
-          }}
-          placeholder="0.00"
-          aria-invalid={amountError ? true : undefined}
-          aria-describedby={amountError ? `${id}-amount-error` : `${id}-amount-hint`}
-          className={`h-16 px-3 font-display text-4xl tabular-nums placeholder:text-secondary/60 ${FIELD}`}
-        />
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 left-3.5 -translate-y-1/2 font-display text-2xl text-ember"
+          >
+            {symbol}
+          </span>
+          <input
+            id={`${id}-amount`}
+            name="amount"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            enterKeyHint="done"
+            value={amountText}
+            onChange={(event) => {
+              setProblem(null);
+              setAmountText(event.target.value);
+            }}
+            placeholder="0.00"
+            aria-invalid={amountError ? true : undefined}
+            aria-describedby={amountError ? `${id}-amount-error` : `${id}-amount-hint`}
+            style={{ paddingLeft: `${1.4 + symbol.length * 0.95}rem` }}
+            className={`h-16 w-full pr-3.5 font-display text-3xl tabular-nums placeholder:text-secondary/60 ${FIELD}`}
+          />
+        </div>
         {amountError ? (
           <span id={`${id}-amount-error`} role="alert" className="text-sm text-error">
             {amountError}
@@ -223,18 +254,18 @@ function PaymentForm({
         away, and either of you can void it if it&apos;s wrong.
       </p>
 
-      <div className="sticky bottom-0 -mx-6 flex flex-col gap-3 border-t border-hairline bg-paper px-6 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+      <div className={page ? PAGE_ACTIONS : SHEET_ACTIONS}>
         {otherError ? (
           <p role="alert" className="text-sm text-error">
             {otherError}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-12 rounded-md bg-ink font-medium text-paper hover:opacity-90 disabled:opacity-60"
-        >
-          {pending ? "Marking…" : "Mark as paid"}
+        <button type="submit" disabled={pending} className={BIG_ACTION}>
+          <span>{pending ? "Marking…" : "Mark as paid"}</span>
+          <span aria-hidden="true" className="inline-flex items-center gap-2 tabular-nums">
+            {typed.ok && typed.amount > 0 ? formatMoney(typed.amount, currency) : null}
+            <ArrowIcon />
+          </span>
         </button>
       </div>
     </form>

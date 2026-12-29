@@ -23,7 +23,7 @@ export async function ModeratorLink() {
   return (
     <Link
       href="/admin/reports"
-      className="self-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full border border-hairline bg-card font-mono text-xs uppercase tracking-[0.15em] text-secondary hover:text-ink"
+      className="self-start inline-flex items-center gap-2 min-h-11 px-4 rounded-full border border-hairline bg-card font-mono text-xs uppercase tracking-[0.15em] text-secondary hover:text-ink"
     >
       Reports{" "}
       {open === null ? null : (

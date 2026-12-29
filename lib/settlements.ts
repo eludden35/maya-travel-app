@@ -217,3 +217,32 @@ const VOID_SETTLEMENT_ERRORS: readonly Failure<VoidSettlementResult>[] = [
   "rate_limited",
   "unauthorized",
 ];
+
+export type RemindResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "not_found"
+        | "not_a_member"
+        | "nothing_owed"
+        | "already_reminded"
+        | "rate_limited"
+        | "unauthorized"
+        | "unknown";
+    };
+
+/** Nudge someone who owes on the trip: an in-app alert, once a day each. */
+export async function remindMember(tripId: string, profileId: string): Promise<RemindResult> {
+  const status = await runMutation(api.money.remind, { tripId, profileId }, "remindMember");
+  return statusResult("remindMember", status, REMIND_ERRORS);
+}
+
+const REMIND_ERRORS: readonly Failure<RemindResult>[] = [
+  "not_found",
+  "not_a_member",
+  "nothing_owed",
+  "already_reminded",
+  "rate_limited",
+  "unauthorized",
+];

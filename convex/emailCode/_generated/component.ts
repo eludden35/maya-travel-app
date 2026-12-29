@@ -15,6 +15,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
     cleanup: FunctionReference<"mutation", "internal", {}, null, Name>;
     emailOf: FunctionReference<"query", "internal", { userId: string }, string | null, Name>;
     recordOwner: FunctionReference<"mutation", "internal", { email: string; userId: string }, null, Name>;
+    forgetSends: FunctionReference<"mutation", "internal", { email: string }, null, Name>;
+    forgetOwner: FunctionReference<"mutation", "internal", { userId: string }, null, Name>;
     reset: FunctionReference<"mutation", "internal", {}, null, Name>;
     start: FunctionReference<
       "mutation",

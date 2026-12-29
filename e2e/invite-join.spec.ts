@@ -36,8 +36,8 @@ test("a friend joins a trip from its invite link", async ({ browser, page }) => 
   await page.getByLabel("Starts").fill("2026-12-04");
   await page.getByLabel("Ends").fill("2026-12-07");
   await page.getByRole("button", { name: "Create trip" }).click();
-  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/);
-  const tripUrl = page.url();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-z]{32}\?tab=members$/);
+  const tripUrl = page.url().split("?")[0]!;
 
   // The founder's defaults: a week and 10 people (test plan §12 Q6).
   await expect(page.getByLabel("Works for")).toHaveValue("7");
@@ -80,6 +80,7 @@ test("a friend joins a trip from its invite link", async ({ browser, page }) => 
   await onboard(friend, `friend_${suffix}`, "Fran Friend");
 
   await expect(friend).toHaveURL(tripUrl);
+  await friend.getByRole("link", { name: "Members" }).click();
   await expect(friend.getByRole("heading", { name: /Who.s going · 2/ })).toBeVisible();
   expect(
     (await friendContext.cookies()).some((cookie) => cookie.name === "jtsn_invite"),

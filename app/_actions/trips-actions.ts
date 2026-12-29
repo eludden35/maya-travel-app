@@ -44,7 +44,14 @@ import { isRecordId } from "@/lib/record-id";
  * binds the ids.
  */
 
-export type TripFormField = "name" | "description" | "dates" | "currency";
+export type TripFormField =
+  | "name"
+  | "description"
+  | "dates"
+  | "currency"
+  | "destination"
+  | "vibes"
+  | "stamp";
 
 export type TripFormState = {
   error: { field: TripFormField | null; message: string } | null;
@@ -67,8 +74,9 @@ export async function createTripAction(
   if (!result.ok) {
     return { error: formError(result.error) };
   }
-  revalidatePath("/");
-  redirect(`/trips/${result.tripId}`);
+  revalidatePath("/", "layout");
+  // A new trip opens on its people, where the invite link is.
+  redirect(`/trips/${result.tripId}?tab=members`);
 }
 
 export async function updateTripAction(
@@ -83,8 +91,7 @@ export async function updateTripAction(
   if (!result.ok) {
     return { error: formError(result.error) };
   }
-  revalidatePath("/");
-  revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/", "layout");
   redirect(`/trips/${tripId}`);
 }
 
@@ -100,8 +107,8 @@ export async function deleteTripAction(
       ? { error: await deleteBlockedMessage(tripId), settle: true }
       : { error: CONFIRM_COPY[result.error] };
   }
-  revalidatePath("/");
-  redirect("/");
+  revalidatePath("/", "layout");
+  redirect("/trips");
 }
 
 export async function leaveTripAction(
@@ -116,8 +123,8 @@ export async function leaveTripAction(
       ? { error: await leaveBlockedMessage(tripId), settle: true }
       : { error: CONFIRM_COPY[result.error] };
   }
-  revalidatePath("/");
-  redirect("/");
+  revalidatePath("/", "layout");
+  redirect("/trips");
 }
 
 export async function removeTripMemberAction(
@@ -134,8 +141,7 @@ export async function removeTripMemberAction(
       ? { error: await removeBlockedMessage(tripId, profileId), settle: true }
       : { error: CONFIRM_COPY[result.error] };
   }
-  revalidatePath("/");
-  revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/", "layout");
   return { error: null };
 }
 
@@ -234,7 +240,10 @@ function formError(
     | "invalid_name"
     | "invalid_description"
     | "invalid_dates"
-    | "invalid_currency",
+    | "invalid_currency"
+    | "invalid_destination"
+    | "invalid_vibes"
+    | "invalid_stamp",
 ): NonNullable<TripFormState["error"]> {
   switch (code) {
     case "invalid_name":
@@ -254,6 +263,15 @@ function formError(
       };
     case "invalid_currency":
       return { field: "currency", message: "Pick one of the listed currencies." };
+    case "invalid_destination":
+      return {
+        field: "destination",
+        message: "Keep the destination to one line, up to 80 characters.",
+      };
+    case "invalid_vibes":
+      return { field: "vibes", message: "Pick up to three." };
+    case "invalid_stamp":
+      return { field: "stamp", message: "Keep the stamp to 20 characters." };
     default:
       return { field: null, message: SHARED_COPY[code] };
   }

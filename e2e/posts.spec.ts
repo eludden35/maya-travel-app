@@ -37,7 +37,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
 
   // Step 1: Bob pins a note.
   const bob = await personaPage(browser, "bob@example.com", dialogs);
-  await bob.goto(LISBON);
+  await bob.goto(`${LISBON}?tab=posts`);
   await bob.getByLabel("Write a trip note").fill(text);
   await bob.getByRole("button", { name: "Pin to trip" }).click();
   const bobsNote = noteFrom(bob, "Bob Okafor", suffix);
@@ -47,7 +47,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
 
   // Alice sees it with Bob's name and the time, then reports it (step 2).
   const alice = await personaPage(browser, "alice@example.com", dialogs);
-  await alice.goto(LISBON);
+  await alice.goto(`${LISBON}?tab=posts`);
   const seenByAlice = noteFrom(alice, "Bob Okafor", suffix);
   await expect(seenByAlice.getByText(text, { exact: true })).toBeVisible();
   await expect(seenByAlice.getByText(/Today, \d{1,2}:\d{2}/)).toBeVisible();
@@ -81,7 +81,7 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
   await expect(report.getByText(/Reported by Alice Moreno/)).toBeVisible();
   await expect(report.getByText(`E2E report ${suffix}`)).toBeVisible();
   await report.getByLabel(/Note for the record/).fill(`Taken down by E2E ${suffix}`);
-  await report.getByRole("button", { name: "Take down Bob Okafor's note" }).click();
+  await report.getByRole("button", { name: "Take down Bob Okafor's post" }).click();
   await expect(founder.getByRole("article").filter({ hasText: suffix })).toHaveCount(0);
   await expect(
     founder.getByRole("listitem").filter({ hasText: `Taken down by E2E ${suffix}` }),
@@ -90,8 +90,8 @@ test("UAT-1 S6: a member posts, another reports it, and the founder takes it dow
   // Bob still sees his note, marked; Alice no longer sees it.
   await bob.reload();
   await expect(bobsNote.getByText("Taken down", { exact: true })).toBeVisible();
-  await alice.goto(LISBON);
-  await expect(alice.getByRole("heading", { name: "Trip notes" })).toBeVisible();
+  await alice.goto(`${LISBON}?tab=posts`);
+  await expect(alice.getByRole("heading", { name: "Posts", exact: true })).toBeVisible();
   await expect(alice.getByText(suffix)).toHaveCount(0);
 
   // Only its author can delete it.
@@ -114,7 +114,7 @@ test("S6-N9: a member pins and deletes a note on a trip with 26 notes", async ({
   const dialogs: string[] = [];
 
   const bob = await personaPage(browser, "bob@example.com", dialogs);
-  await bob.goto(AMALFI);
+  await bob.goto(`${AMALFI}?tab=posts`);
   await expect(bob.getByRole("article").nth(25)).toBeVisible();
 
   await bob.getByLabel("Write a trip note").fill(text);

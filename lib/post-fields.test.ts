@@ -3,10 +3,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  ALT_MAX,
+  CAPTION_MAX,
+  COMMENT_MAX,
   DECISION_NOTE_MAX,
+  MESSAGE_MAX,
+  PHOTOS_MAX,
   POST_BODY_MAX,
   readDecisionNote,
   readPostBody,
+  readPostcard,
   readReport,
   REPORT_NOTE_MAX,
   REPORT_REASONS,
@@ -43,9 +49,14 @@ describe("REPORT_REASONS", () => {
 describe("limits", () => {
   it("match the limits the backend checks", () => {
     const posts = source("posts.ts");
-    expect(posts).toContain(`isValidMultilineText(body, ${POST_BODY_MAX})`);
-    expect(posts).toContain(`isValidMultilineText(note, ${REPORT_NOTE_MAX})`);
-    expect(posts).toContain(`isValidMultilineText(note, ${DECISION_NOTE_MAX})`);
+    expect(posts).toContain(`NOTE_MAX = ${POST_BODY_MAX};`);
+    expect(posts).toContain(`CAPTION_MAX = ${CAPTION_MAX};`);
+    expect(posts).toContain(`ALT_MAX = ${ALT_MAX};`);
+    expect(posts).toContain(`MAX_PHOTOS = ${PHOTOS_MAX};`);
+    expect(source("comments.ts")).toContain(`COMMENT_MAX = ${COMMENT_MAX};`);
+    expect(source("messages.ts")).toContain(`MESSAGE_MAX = ${MESSAGE_MAX};`);
+    expect(source("lib/reports.ts")).toContain(`isValidMultilineText(note, ${REPORT_NOTE_MAX})`);
+    expect(source("reports.ts")).toContain(`isValidMultilineText(note, ${DECISION_NOTE_MAX})`);
   });
 });
 
@@ -81,5 +92,17 @@ describe("form readers", () => {
     expect(readDecisionNote(form({ note: " Took it down. " }))).toBe(
       "Took it down.",
     );
+  });
+
+  it("reads a postcard, falling back to the smallest audience", () => {
+    const photos = [{ imageId: "a", alt: "A gate" }];
+    expect(readPostcard(form({ photos: JSON.stringify(photos), audience: "public", moment_id: "m" }))).toEqual({
+      photos,
+      audience: "public",
+      momentId: "m",
+    });
+    expect(readPostcard(form({ audience: "everyone" }))).toEqual({ photos: [], audience: "trip", momentId: null });
+    expect(readPostcard(form({ photos: "nope" }))).toBeNull();
+    expect(readPostcard(form({ photos: '[{"imageId":1}]' }))).toBeNull();
   });
 });

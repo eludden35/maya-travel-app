@@ -1,66 +1,66 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
-import { api } from "./_generated/api";
-import { as, newMember, newTest, type Test } from "./test.setup";
+import { api, internal } from "./_generated/api";
+import { as, newMember, newTest, newUpload, newUser, storeFile } from "./test.setup";
 
-async function upload(t: Test, type = "image/jpeg") {
-  return await t.run(async (ctx) => ctx.storage.store(new Blob([new Uint8Array([1, 2, 3, 4])], { type })));
-}
-
-describe("pre-moderated images", () => {
-  test("a pending image is visible to its uploader and moderators only", async () => {
+describe("photo uploads", () => {
+  test("only onboarded people get an upload address, sixty an hour", async () => {
     const t = newTest();
+    expect((await t.mutation(api.images.generateUploadUrl, {})).status).toBe("unauthorized");
+    const carol = await newUser(t, "carol@example.com");
+    expect((await as(t, carol).mutation(api.images.generateUploadUrl, {})).status).toBe("unauthorized");
     const ann = await newMember(t, "ann");
-    const ben = await newMember(t, "ben");
-    const mod = await newMember(t, "mod", { moderator: true });
-
-    const url = await as(t, ann).mutation(api.images.generateUploadUrl, {});
-    expect(url.status).toBe("ok");
-    const storageId = await upload(t);
-    const image = await as(t, ann).mutation(api.images.recordPending, { storageId, intendedUse: "post" });
-    expect(image).toMatchObject({ state: "pending_review", mime_type: "image/jpeg", bytes: 4 });
-
-    expect(await as(t, ben).query(api.images.get, { imageId: image!.id })).toBeNull();
-    expect(await t.query(api.images.get, { imageId: image!.id })).toBeNull();
-    expect(await as(t, ann).query(api.images.get, { imageId: image!.id })).not.toBeNull();
-    expect(await as(t, mod).query(api.images.pendingQueue, {})).toHaveLength(1);
-    expect(await as(t, ben).query(api.images.pendingQueue, {})).toEqual([]);
-
-    expect(await as(t, ben).mutation(api.images.approve, { imageId: image!.id })).toBe("unauthorized");
-    expect(await as(t, mod).mutation(api.images.approve, { imageId: image!.id })).toBe("ok");
-    expect(await t.query(api.images.get, { imageId: image!.id })).toMatchObject({ state: "approved" });
-    expect(await as(t, mod).mutation(api.images.reject, { imageId: image!.id, reason: "spam" })).toBe(
-      "wrong_state",
-    );
-  });
-
-  test("a rejected image stays hidden; the decision is audited", async () => {
-    const t = newTest();
-    const ann = await newMember(t, "ann");
-    const mod = await newMember(t, "mod", { moderator: true });
-    const image = await as(t, ann).mutation(api.images.recordPending, {
-      storageId: await upload(t, "image/png"),
-      intendedUse: "avatar",
-    });
-    expect(await as(t, mod).mutation(api.images.reject, { imageId: image!.id, reason: "nudity" })).toBe("ok");
-    expect(await t.query(api.images.get, { imageId: image!.id })).toBeNull();
-    const decisions = await t.run((ctx) => ctx.db.query("moderationDecisions").collect());
-    expect(decisions).toMatchObject([{ verdict: "reject", rejectionReason: "nudity", reviewerKind: "human", reviewerId: mod }]);
-  });
-
-  test("only jpeg, webp and png are recorded", async () => {
-    const t = newTest();
-    const ann = await newMember(t, "ann");
-    const storageId = await upload(t, "image/gif");
-    expect(await as(t, ann).mutation(api.images.recordPending, { storageId, intendedUse: "post" })).toBeNull();
-  });
-
-  test("ten uploads an hour", async () => {
-    const t = newTest();
-    const ann = await newMember(t, "ann");
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 60; i++) {
       expect((await as(t, ann).mutation(api.images.generateUploadUrl, {})).status).toBe("ok");
     }
     expect((await as(t, ann).mutation(api.images.generateUploadUrl, {})).status).toBe("rate_limited");
+  });
+
+  test("a file that isn't a photo is deleted; a file is recorded once, by one person", async () => {
+    const t = newTest();
+    const ann = await newMember(t, "ann");
+    const ben = await newMember(t, "ben");
+    const text = await storeFile(t, "text/html");
+    expect(await as(t, ann).mutation(api.images.record, { storageId: text, use: "post" })).toBeNull();
+    expect(await t.run((ctx) => ctx.db.system.get(text))).toBeNull();
+
+    const storageId = await storeFile(t);
+    expect(await as(t, ann).mutation(api.images.record, { storageId, use: "post" })).not.toBeNull();
+    expect(await as(t, ben).mutation(api.images.record, { storageId, use: "post" })).toBeNull();
+    expect(await t.run((ctx) => ctx.db.system.get(storageId))).not.toBeNull();
+  });
+
+  test("a photo works only for its uploader, once, and for what it was uploaded for", async () => {
+    const t = newTest();
+    const ann = await newMember(t, "ann");
+    const ben = await newMember(t, "ben");
+    const imageId = await newUpload(t, ann, "avatar");
+    expect(await as(t, ben).mutation(api.profiles.setAvatar, { imageId })).toBe("invalid_photo");
+    const cover = await newUpload(t, ann, "cover");
+    expect(await as(t, ann).mutation(api.profiles.setAvatar, { imageId: cover })).toBe("invalid_photo");
+    expect(await as(t, ann).mutation(api.profiles.setAvatar, { imageId })).toBe("ok");
+    expect((await as(t, ann).query(api.profiles.me, {}))!.avatar_url).not.toBeNull();
+    expect(await as(t, ann).mutation(api.profiles.setAvatar, { imageId })).toBe("invalid_photo");
+    // Removing it deletes the file.
+    expect(await as(t, ann).mutation(api.profiles.setAvatar, { imageId: null })).toBe("ok");
+    expect((await as(t, ann).query(api.profiles.me, {}))!.avatar_url).toBeNull();
+    expect((await t.run((ctx) => ctx.db.query("images").collect())).map((i) => i._id)).toEqual([cover]);
+  });
+
+  test("uploads nobody used are swept after a day", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = newTest();
+      const ann = await newMember(t, "ann");
+      await newUpload(t, ann, "post");
+      const used = await newUpload(t, ann, "avatar");
+      await as(t, ann).mutation(api.profiles.setAvatar, { imageId: used });
+      expect(await t.mutation(internal.images.sweepUnused, {})).toBe(0);
+      vi.advanceTimersByTime(25 * 3600 * 1000);
+      expect(await t.mutation(internal.images.sweepUnused, {})).toBe(1);
+      expect(await t.run((ctx) => ctx.db.query("images").collect())).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
