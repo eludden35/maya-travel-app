@@ -25,6 +25,7 @@ export function ConfirmAction({
   confirmLabel,
   pendingLabel,
   cancelLabel = "Cancel",
+  tone = "danger",
 }: {
   action: (state: ConfirmState) => Promise<ConfirmState>;
   trigger: string;
@@ -35,6 +36,8 @@ export function ConfirmAction({
   confirmLabel: string;
   pendingLabel: string;
   cancelLabel?: string;
+  /** "calm" for a yes that isn't destructive. */
+  tone?: "danger" | "calm";
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [state, formAction, pending] = useActionState(action, { error: null });
@@ -92,7 +95,9 @@ export function ConfirmAction({
             <button
               type="submit"
               disabled={pending}
-              className="h-12 rounded-md bg-error text-paper font-medium hover:opacity-90 disabled:opacity-60"
+              className={`h-12 rounded-md text-paper font-medium hover:opacity-90 disabled:opacity-60 ${
+                tone === "calm" ? "bg-ember" : "bg-error"
+              }`}
             >
               {pending ? pendingLabel : confirmLabel}
             </button>

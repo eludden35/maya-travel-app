@@ -6,7 +6,7 @@
 - [x] Phase 2: photo posts, trip covers, avatars, feed, itinerary, trip visibility. Photos show at once and are reviewed when reported (founder decision).
 - [x] Phase 3: reactions and comments.
 - [x] Phase 4: notifications (in-app only) and direct messages (anyone not blocked).
-- [ ] Phase 5: Explore with a real interactive map, and search. Needs a map provider.
+- [x] Phase 5: Explore with a real interactive map, search, and asking to join a public trip.
 - [ ] Phase 6: account deletion, data export, a global sign-in email cap, accessibility pass, full UAT.
 
 Departures from the v0 design in phase 1:

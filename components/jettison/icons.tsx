@@ -195,3 +195,17 @@ export const AlertsIcon = (p: IconProps) => (
     <path d="M5 3v18M5 4h12.5l-3 3.5 3 3.5H5" />
   </Glyph>
 );
+
+export const ExploreIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+  </Glyph>
+);
+
+export const SearchIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Glyph>
+);

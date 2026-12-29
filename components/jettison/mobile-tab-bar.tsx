@@ -14,16 +14,16 @@ import { cx } from "@/lib/cx";
  */
 export function MobileTabBar({ handle }: { handle: string }) {
   const pathname = usePathname();
-  const [home, trips, profile] = navItems(handle) as [NavItem, NavItem, NavItem];
+  const [home, explore, trips, profile] = navItems(handle) as [NavItem, NavItem, NavItem, NavItem];
   return (
     <nav
       data-tab-bar
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
     >
-      <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
         <Tab item={home} current={home.isCurrent(pathname)} />
-        <Tab item={trips} current={trips.isCurrent(pathname)} />
+        <Tab item={explore} current={explore.isCurrent(pathname)} />
         <li>
           <CreateButton className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium text-secondary">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ember text-paper shadow-[0_6px_14px_-6px_rgb(217_83_30/0.55)]">
@@ -32,6 +32,7 @@ export function MobileTabBar({ handle }: { handle: string }) {
             Create
           </CreateButton>
         </li>
+        <Tab item={trips} current={trips.isCurrent(pathname)} />
         <Tab item={profile} current={profile.isCurrent(pathname)} />
       </ul>
     </nav>

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
@@ -99,7 +100,7 @@ export const listMine = query({
 const COUNT_CAP = 100;
 const CARD_FACES = 4;
 
-const tripCard = v.object({
+export const tripCard = v.object({
   ...tripRow.fields,
   memberCount: v.number(),
   /** The first few people, organizer first, for the avatar stack. */
@@ -119,7 +120,7 @@ const tripCard = v.object({
  * A trip as a card. Who's going, notes and expenses are for members only,
  * on every visibility (ADR 0002), so an outsider's card carries none of them.
  */
-async function toTripCard(ctx: QueryCtx, trip: Doc<"trips">, isMember: boolean) {
+export async function toTripCard(ctx: QueryCtx, trip: Doc<"trips">, isMember: boolean) {
   const rows = await tripMemberRows(ctx, trip._id);
   if (!isMember) {
     return {
@@ -397,6 +398,7 @@ export const create = mutation({
       updatedAt: now,
     });
     await ctx.db.insert("tripMembers", { tripId, userId, role: "organizer", joinedAt: now });
+    if (d.destination) await ctx.scheduler.runAfter(0, internal.places.locate, { tripId });
     return { status: "ok", tripId };
   },
 });
@@ -430,11 +432,17 @@ export const update = mutation({
     const problem = detailsProblem(d);
     if (problem) return problem;
     if ((await consumeRateLimit(ctx, userId, "trip_write")) > 0) return "rate_limited";
+    const moved = (d.destination ?? undefined) !== found.trip.destination;
     await ctx.db.patch(found.trip._id, {
       ...detailsFields(d),
+      ...(moved ? { lat: undefined, lng: undefined } : {}),
       ...(args.visibility ? { visibility: args.visibility } : {}),
       updatedAt: Date.now(),
     });
+    // Also retries one that wasn't found, or failed, last time.
+    if (d.destination && (moved || found.trip.lat === undefined)) {
+      await ctx.scheduler.runAfter(0, internal.places.locate, { tripId: found.trip._id });
+    }
     return "ok";
   },
 });
@@ -524,6 +532,7 @@ async function deleteTripContents(
     ...(await ctx.db.query("expenses").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(1000)),
     ...(await ctx.db.query("settlements").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(1000)),
     ...(await ctx.db.query("tripInvites").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(500)),
+    ...(await ctx.db.query("joinRequests").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(1000)),
     ...(await ctx.db.query("tripMoments").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(500)),
   ];
   for (const post of await ctx.db

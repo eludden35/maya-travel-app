@@ -155,6 +155,16 @@ export default function PrivacyPolicyPage() {
               <strong className="font-medium text-ink">Resend</strong> —
               sign-in code emails, and notification emails later.
             </li>
+            <li>
+              <strong className="font-medium text-ink">OpenStreetMap</strong> —
+              turns a trip&rsquo;s destination into a point on the map. It gets
+              the destination only, not the trip or who is on it.
+            </li>
+            <li>
+              <strong className="font-medium text-ink">OpenFreeMap</strong> —
+              the map&rsquo;s background. When you open the map, your browser
+              loads it from them, so they see your IP address.
+            </li>
           </ul>
           <p>
             Moderators see content that someone reported, who wrote it and who

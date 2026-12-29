@@ -12,6 +12,8 @@ const GLYPH = {
   comment: CommentIcon,
   taken_down: ShieldIcon,
   trip_join: JoinIcon,
+  join_request: JoinIcon,
+  join_accepted: JoinIcon,
   expense_added: CardIcon,
   payment_recorded: CardIcon,
   payment_reminder: CardIcon,
@@ -40,7 +42,7 @@ export function NotificationRow({ notification: n }: { notification: Notificatio
           <span className="font-medium text-ink">{whoLine(n)}</span> {whatLine(n)}
           {n.trip ? (
             <>
-              {n.kind === "trip_join" ? ", " : " in "}
+              {n.category === "money" ? " in " : n.kind === "trip_join" ? ", " : " "}
               <span className="font-medium text-ink">{n.trip.name}</span>
             </>
           ) : null}

@@ -10,6 +10,8 @@ export type Notification = {
     | "comment"
     | "taken_down"
     | "trip_join"
+    | "join_request"
+    | "join_accepted"
     | "expense_added"
     | "payment_recorded"
     | "payment_reminder";
@@ -42,6 +44,10 @@ export function whatLine(n: Pick<Notification, "kind" | "count">): string {
       return "took down something you posted, after a report";
     case "trip_join":
       return "joined your trip";
+    case "join_request":
+      return "asked to join";
+    case "join_accepted":
+      return "said yes. You're on";
     case "expense_added":
       return n.count === 1 ? "added an expense" : `added ${n.count} expenses`;
     case "payment_recorded":
@@ -51,8 +57,8 @@ export function whatLine(n: Pick<Notification, "kind" | "count">): string {
   }
 }
 
-export function notificationHref(n: Pick<Notification, "kind" | "post" | "trip" | "actor">): string {
+export function notificationHref(n: Pick<Notification, "category" | "post" | "trip" | "actor">): string {
   if (n.post) return `/posts/${n.post.id}`;
-  if (n.trip) return `/trips/${n.trip.id}?tab=${n.kind === "trip_join" ? "members" : "money"}`;
+  if (n.trip) return `/trips/${n.trip.id}?tab=${n.category === "money" ? "money" : "members"}`;
   return n.actor ? `/profile/${n.actor.handle}` : "/notifications";
 }

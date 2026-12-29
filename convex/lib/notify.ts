@@ -10,6 +10,8 @@ const CATEGORY: Record<Kind, Doc<"notifications">["category"]> = {
   comment: "social",
   taken_down: "social",
   trip_join: "trips",
+  join_request: "trips",
+  join_accepted: "trips",
   expense_added: "money",
   payment_recorded: "money",
   payment_reminder: "money",

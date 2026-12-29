@@ -63,6 +63,8 @@ export const notificationKind = v.union(
   v.literal("comment"),
   v.literal("taken_down"),
   v.literal("trip_join"),
+  v.literal("join_request"),
+  v.literal("join_accepted"),
   v.literal("expense_added"),
   v.literal("payment_recorded"),
   v.literal("payment_reminder"),
@@ -91,7 +93,8 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_handle", ["handle"])
-    .index("by_discoverable", ["isDiscoverable"]),
+    .index("by_discoverable", ["isDiscoverable"])
+    .searchIndex("search_name", { searchField: "displayName", filterFields: ["isDiscoverable"] }),
 
   follows: defineTable({
     followerId: v.id("users"),
@@ -154,8 +157,40 @@ export default defineSchema({
     /** The words on the trip's postage stamp; derived when unset. */
     stamp: v.optional(v.string()),
     coverImageId: v.optional(v.id("images")),
+    /** Where the destination is, looked up after it's saved (convex/places.ts). */
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
     updatedAt: v.number(),
-  }).index("by_organizer", ["organizerId"]),
+  })
+    .index("by_organizer", ["organizerId"])
+    .index("by_visibility_end", ["visibility", "endDate"])
+    .searchIndex("search_name", { searchField: "name", filterFields: ["visibility"] })
+    .searchIndex("search_destination", {
+      searchField: "destination",
+      filterFields: ["visibility"],
+    }),
+
+  /** Destinations already looked up. No coordinates: nothing was found. */
+  places: defineTable({
+    query: v.string(),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+  }).index("by_query", ["query"]),
+
+  /** One row: when the next lookup may go out (one a second, app-wide). */
+  placePace: defineTable({ nextAt: v.number() }),
+
+  /** Someone asking to join a public trip. */
+  joinRequests: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    note: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("accepted"), v.literal("declined")),
+    decidedAt: v.optional(v.number()),
+  })
+    .index("by_trip_user", ["tripId", "userId"])
+    .index("by_trip_status", ["tripId", "status"])
+    .index("by_user", ["userId"]),
 
   tripMembers: defineTable({
     tripId: v.id("trips"),

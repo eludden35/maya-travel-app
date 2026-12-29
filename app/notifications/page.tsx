@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const TABS = [
   { id: undefined, label: "All", empty: "Follows, comments, new trip-mates and shared expenses show up here." },
   { id: "social", label: "Social", empty: "Follows, reactions and comments show up here." },
-  { id: "trips", label: "Trips", empty: "You'll hear when someone joins a trip you organize." },
+  { id: "trips", label: "Trips", empty: "You'll hear when someone joins, or asks to, and when an organizer says yes to you." },
   { id: "money", label: "Money", empty: "New expenses, payments and reminders show up here. Amounts stay on the trip." },
 ] as const;
 
