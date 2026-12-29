@@ -6,13 +6,13 @@ import { useId, useState, type ReactNode } from "react";
 
 import { MoneySheet } from "@/app/trips/_components/money-sheet";
 import { DecisionForm, OptionForm } from "@/app/trips/_components/plan/forms";
-import { OptionCard, PriceLine, SPRING } from "@/app/trips/_components/plan/option";
+import { OptionCard, PriceLine, SPRING, RideLine } from "@/app/trips/_components/plan/option";
 import { usePlan } from "@/app/trips/_components/plan/use-plan";
 import { Avatar } from "@/components/jettison/avatar";
 import { CheckIcon, DownIcon, OutLinkIcon, PlusIcon } from "@/components/jettison/icons";
 import { cx } from "@/lib/cx";
 import { formatMoney } from "@/lib/money";
-import { dayRange, goingCount, shortDay, type Decision } from "@/lib/plan-types";
+import { dayRange, dueCopy, goingCount, shortDay, type Decision } from "@/lib/plan-types";
 
 const TEXT_BUTTON = "inline-flex h-11 items-center rounded-md px-3 text-sm text-secondary hover:bg-card hover:text-ink";
 
@@ -124,6 +124,7 @@ function LockedTicket({ decision }: { decision: Decision }) {
         <p className="font-mono text-xs tracking-wider text-secondary uppercase">The plan</p>
         <h4 className="font-display text-2xl leading-tight break-words text-ink">{chosen.title}</h4>
         <PriceLine option={chosen} decision={decision} />
+        <RideLine option={chosen} decision={decision} />
         {chosen.url ? (
           <a
             href={chosen.url}
@@ -205,7 +206,7 @@ function StatusChip({ decision }: { decision: Decision }) {
  * and what everyone thinks. One is open at a time.
  */
 export function DecisionCard({ decision, open, onToggle, icon }: { decision: Decision; open: boolean; onToggle: () => void; icon: ReactNode }) {
-  const { board, act } = usePlan();
+  const { board, act, today } = usePlan();
   const [showAll, setShowAll] = useState(false);
   const panel = useId();
   const decided = decision.status === "decided";
@@ -215,7 +216,7 @@ export function DecisionCard({ decision, open, onToggle, icon }: { decision: Dec
   const when = dayRange(decision.start_date, decision.end_date);
 
   return (
-    <motion.li layout="position" transition={SPRING} className="overflow-hidden rounded-xl border border-hairline bg-paper">
+    <motion.li id={`decision-${decision.id}`} layout="position" transition={SPRING} className="scroll-mt-20 overflow-hidden rounded-xl border border-hairline bg-paper">
       <h3>
         <button
           type="button"
@@ -235,7 +236,7 @@ export function DecisionCard({ decision, open, onToggle, icon }: { decision: Dec
                 when,
                 `${decision.options.length} ${decision.options.length === 1 ? "option" : "options"}`,
                 !decided && answered.size > 0 ? `${answered.size} of ${board.members.length} answered` : null,
-                !decided && decision.decide_by ? `decide by ${shortDay(decision.decide_by)}` : null,
+                !decided && decision.decide_by ? `decide by ${shortDay(decision.decide_by)}, ${dueCopy(decision.decide_by, today)}` : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}

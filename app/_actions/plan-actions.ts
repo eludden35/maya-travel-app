@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getBoard, previewLink, runPlan, setPlanner, type LinkPreview } from "@/lib/plan";
+import { getBoard, previewLink, runPlan, setPlanner, suggestIdeas, type LinkPreview } from "@/lib/plan";
 import { PLAN_OPS, type PlanOp, type PlanResult } from "@/lib/plan-types";
 import { isRecordId } from "@/lib/record-id";
 
@@ -20,6 +20,19 @@ export async function planAction(tripId: string, op: PlanOp, args: unknown): Pro
     console.error(error);
   }
   return { ...result, board };
+}
+
+/** Starter ideas for the things-to-do board, then the plan as it now stands. */
+export async function suggestIdeasAction(tripId: string): Promise<PlanResult & { added: number }> {
+  if (!isRecordId(tripId)) return { status: "not_found", id: null, board: null, added: 0 };
+  const { status, added } = await suggestIdeas(tripId);
+  let board = null;
+  try {
+    board = await getBoard(tripId);
+  } catch (error) {
+    console.error(error);
+  }
+  return { status, id: null, board, added };
 }
 
 export async function previewLinkAction(url: string): Promise<LinkPreview> {

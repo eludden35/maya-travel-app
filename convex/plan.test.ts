@@ -233,3 +233,96 @@ describe("link previews", () => {
     expect(await t.mutation(internal.plan.sweepPreviews, {})).toBe(1);
   });
 });
+
+describe("decide-by reminders", () => {
+  const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+
+  test("tell the people who haven't answered, once per date", async () => {
+    const { t, ann, ben, cat, tripId } = await setUp();
+    const due = (await stay(t, ann, tripId, { title: "Due soon", decideBy: day(1) })).id!;
+    await stay(t, ann, tripId, { title: "No options yet", decideBy: day(1) });
+    const later = (await stay(t, ann, tripId, { title: "Later", decideBy: day(30) })).id!;
+    const villa = await option(t, ann, due, "Villa");
+    await option(t, ann, later, "Hut");
+    await as(t, ben).mutation(api.plan.answer, { optionId: villa, level: "love" });
+
+    const nudges = async () =>
+      (await t.run(async (ctx) => await ctx.db.query("notifications").collect())).filter((n) => n.kind === "plan_nudge");
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(1);
+    expect((await nudges()).map((n) => n.userId)).toEqual([cat]);
+
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(0);
+    // A new date earns a new reminder.
+    expect(await as(t, ann).mutation(api.plan.updateDecision, { decisionId: due, title: "Due soon", decideBy: day(2) })).toBe("ok");
+    await t.mutation(internal.plan.nudge, {});
+    expect(await nudges()).toHaveLength(1); // still unread, so it folds into the same line
+  });
+
+  test("leave decided and undated decisions alone", async () => {
+    const { t, ann, tripId } = await setUp();
+    const undated = (await stay(t, ann, tripId)).id!;
+    await option(t, ann, undated, "Villa");
+    const decided = (await stay(t, ann, tripId, { title: "Done", decideBy: day(1) })).id!;
+    const pick = await option(t, ann, decided, "Inn");
+    await as(t, ann).mutation(api.plan.lock, { decisionId: decided, optionId: pick });
+    expect(await t.mutation(internal.plan.nudge, {})).toBe(0);
+  });
+});
+
+describe("things to do", () => {
+  test("anyone has ideas; planners put them on the itinerary and take them off", async () => {
+    const { t, ann, ben, tripId } = await setUp();
+    const idea = (await as(t, ben).mutation(api.plan.addOption, { tripId, title: "Tea ceremony", place: "Gion" })).id!;
+    await as(t, ben).mutation(api.plan.answer, { optionId: idea, level: "love" });
+    const moments = async () => await t.run(async (ctx) => await ctx.db.query("tripMoments").collect());
+
+    expect(await as(t, ben).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02" })).toBe("forbidden");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "nope" })).toBe("invalid_dates");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02", time: "25:00" })).toBe("invalid_time");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-02", time: "10:30" })).toBe("ok");
+    expect(await moments()).toMatchObject([{ title: "Tea ceremony", date: "2027-04-02", time: "10:30", place: "Gion" }]);
+    const ideas = (await board(t, ben, tripId)).decisions[0].options;
+    expect(ideas[0]).toMatchObject({ on_itinerary: true, date: "2027-04-02" });
+
+    // Planning it again moves it; it's never on twice.
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-03" })).toBe("ok");
+    expect(await moments()).toMatchObject([{ date: "2027-04-03" }]);
+    expect(await as(t, ben).mutation(api.plan.unplanIdea, { optionId: idea })).toBe("forbidden");
+    expect(await as(t, ann).mutation(api.plan.unplanIdea, { optionId: idea })).toBe("ok");
+    expect(await moments()).toEqual([]);
+    expect((await board(t, ben, tripId)).decisions[0].options[0].answers.love).toEqual([ben]);
+
+    // Removing an idea takes its itinerary item with it.
+    await as(t, ann).mutation(api.plan.planIdea, { optionId: idea, date: "2027-04-03" });
+    expect(await as(t, ben).mutation(api.plan.removeOption, { optionId: idea })).toBe("ok");
+    expect(await moments()).toEqual([]);
+  });
+
+  test("a stay's options can't be planned like ideas", async () => {
+    const { t, ann, tripId } = await setUp();
+    const { id } = await stay(t, ann, tripId);
+    const villa = await option(t, ann, id!, "Villa");
+    expect(await as(t, ann).mutation(api.plan.planIdea, { optionId: villa, date: "2027-04-02" })).toBe("forbidden");
+  });
+});
+
+describe("getting around", () => {
+  test("a ride has a mode, seats and a driver; locking it puts the leg on the itinerary", async () => {
+    const { t, ann, ben, dee, tripId } = await setUp();
+    const leg = (await as(t, ann).mutation(api.plan.createDecision, { tripId, kind: "transport", title: "Airport to the house", startDate: "2027-04-01" })).id!;
+    expect((await as(t, ben).mutation(api.plan.addOption, { decisionId: leg, title: "Van", mode: "rental", seats: 0 })).status).toBe("invalid_seats");
+    expect((await as(t, ben).mutation(api.plan.addOption, { decisionId: leg, title: "Van", mode: "rental", driverId: dee })).status).toBe("not_a_member");
+    const van = await option(t, ben, leg, "Rental van", { mode: "rental", seats: 2, driverId: ben, price: 30000 });
+    await option(t, ann, leg, "Train and bus", { mode: "transit" });
+    expect((await board(t, ann, tripId)).decisions[0].options[0]).toMatchObject({ mode: "rental", seats: 2, driver_id: ben });
+
+    expect(await as(t, ann).mutation(api.plan.lock, { decisionId: leg, optionId: van })).toBe("ok");
+    const moments = await t.run(async (ctx) => await ctx.db.query("tripMoments").collect());
+    expect(moments).toMatchObject([{ title: "Airport to the house: Rental van", date: "2027-04-01" }]);
+    // Nobody is forced into the van, and the cost follows who's riding.
+    expect(await as(t, ben).mutation(api.plan.setOut, { decisionId: leg, out: true, note: "Taking the train" })).toBe("ok");
+    expect(await as(t, ann).mutation(api.plan.splitCost, { decisionId: leg })).toBe("ok");
+    const shares = await t.run(async (ctx) => await ctx.db.query("expenseShares").collect());
+    expect(shares.map((s) => s.memberId).sort()).not.toContain(ben);
+  });
+});

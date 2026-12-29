@@ -14,9 +14,15 @@ const POLL_MS = 2500;
 type Plan = {
   tripId: string;
   board: Board;
+  /** The day this page was made, "YYYY-MM-DD", for "in 3 days". */
+  today: string;
   currency: CurrencyCode;
   /** One write. A refusal is shown as a notice; the result says which. */
   act: (op: PlanOp, args: Record<string, unknown>) => Promise<PlanResult>;
+  /** Run something else that changes the plan, and show what it returns. */
+  run: <T extends PlanResult>(work: () => Promise<T>) => Promise<T>;
+  /** A short message at the bottom of the screen. */
+  say: (message: string) => void;
   /** The viewer's answer on an option, shown at once. */
   answer: (optionId: string, level: Level | null) => void;
   /** A decision locked while this screen was open, for the celebration. */
@@ -58,7 +64,7 @@ function withAnswer(board: Board, optionId: string, level: Level | null): Board 
  * once, and picks up everyone else's every few seconds while the tab is
  * visible (ADR 0008).
  */
-export function PlanProvider({ tripId, initial, children }: { tripId: string; initial: Board; children: ReactNode }) {
+export function PlanProvider({ tripId, initial, today, children }: { tripId: string; initial: Board; today: string; children: ReactNode }) {
   const [board, setBoard] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [justLocked, setJustLocked] = useState<Plan["justLocked"]>(null);
@@ -94,14 +100,14 @@ export function PlanProvider({ tripId, initial, children }: { tripId: string; in
     if (next && writes.current === 0 && asked > lastWrite.current) show(next);
   }, POLL_MS);
 
-  const act = useCallback<Plan["act"]>(
-    async (op, args) => {
+  const run = useCallback(
+    async <T extends PlanResult>(work: () => Promise<T>): Promise<T> => {
       writes.current++;
-      let result: PlanResult;
+      let result: T;
       try {
-        result = await planAction(tripId, op, args);
+        result = await work();
       } catch {
-        result = { status: "unknown", id: null, board: null };
+        result = { status: "unknown", id: null, board: null } as T;
       } finally {
         writes.current--;
         lastWrite.current = Date.now();
@@ -111,8 +117,9 @@ export function PlanProvider({ tripId, initial, children }: { tripId: string; in
       if (!result.board) refresh();
       return result;
     },
-    [tripId, show, refresh],
+    [show, refresh],
   );
+  const act = useCallback<Plan["act"]>((op, args) => run(() => planAction(tripId, op, args)), [run, tripId]);
 
   const answer = useCallback<Plan["answer"]>(
     (optionId, level) => {
@@ -133,15 +140,18 @@ export function PlanProvider({ tripId, initial, children }: { tripId: string; in
     () => ({
       tripId,
       board,
+      today,
       currency: isCurrencyCode(board.currency) ? board.currency : "USD",
       act,
+      run,
+      say: setNotice,
       answer,
       justLocked,
       dismissLocked: () => setJustLocked(null),
       openId,
       setOpenId,
     }),
-    [tripId, board, act, answer, justLocked, openId],
+    [tripId, board, today, act, run, answer, justLocked, openId],
   );
 
   return (

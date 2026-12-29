@@ -3,10 +3,10 @@
 **Decision:** founder, 2026-12-29. Plan the whole trip in the app, in five phases, one PR each. The plan is the "Jettison trip planning plan" doc.
 
 - [x] Phase 1: group decisions and Stays. Options, three answers, suggested pick, lock, stepping out, cost split, planners, link previews, the lock-in moment.
-- [ ] Phase 2: "Your plan", progress, decide-by reminders.
-- [ ] Phase 3: Activities.
-- [ ] Phase 4: Flights.
-- [ ] Phase 5: Getting around.
+- [x] Phase 2: "Your plan": the one next step, progress rings, and a reminder two days before a decide-by date.
+- [x] Phase 3: Things to do. Idea board, swipe deck with buttons, in / maybe / skip, planners schedule ideas, starter ideas written by Claude when `ANTHROPIC_API_KEY` is set in Convex.
+- [x] Phase 4: Flights. Suggested arrival window, each person's own flight (or "another way"), who lands when, a round map of where people fly from, Google Flights search links, remembered home airport.
+- [x] Phase 5: Getting around. A decision per leg; options carry a mode, seats and a driver; the plan says when a ride doesn't seat everyone.
 
 ---
 

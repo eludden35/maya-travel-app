@@ -11,6 +11,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
+import { flightBoard } from "./flights";
 import { imageUrl } from "./lib/media";
 import { notify } from "./lib/notify";
 import { deleteDecision, deleteOption, suggestedPick, type PlanLevel } from "./lib/plan";
@@ -183,11 +184,19 @@ export const board = query({
       });
     }
     return {
-      viewer: { id: at.userId as string, can_lock: at.canLock, is_organizer: at.isOrganizer },
+      viewer: {
+        id: at.userId as string,
+        can_lock: at.canLock,
+        is_organizer: at.isOrganizer,
+        // Starter ideas need a key the founder adds; without one the button isn't shown.
+        can_suggest: at.canLock && Boolean(process.env.ANTHROPIC_API_KEY) && Boolean(trip.destination),
+        home_airport: (await profileOf(ctx, at.userId))?.homeAirport ?? null,
+      },
       currency: trip.currency,
       trip: { start_date: trip.startDate ?? null, end_date: trip.endDate ?? null, destination: trip.destination ?? null },
       members,
       decisions,
+      flights: await flightBoard(ctx, at.tripId, onTrip),
     };
   },
 });
@@ -274,6 +283,43 @@ export const updateDecision = mutation({
       nudgedAt: args.decideBy === at.decision.decideBy ? at.decision.nudgedAt : undefined,
     });
     return "ok";
+  },
+});
+
+/** How long before a decide-by date the people who haven't answered hear about it. */
+const NUDGE_DAYS = 2;
+
+/**
+ * Once per decision, as its decide-by date comes up, tell the members who
+ * haven't answered anything on it. Run hourly by `crons.ts`. A decision with
+ * nothing to answer yet waits for its first option.
+ */
+export const nudge = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const soon = new Date(Date.now() + NUDGE_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const due = await ctx.db
+      .query("planDecisions")
+      .withIndex("by_status_decideBy", (q) => q.eq("status", "open").gt("decideBy", "").lte("decideBy", soon))
+      .take(200);
+    let told = 0;
+    for (const decision of due) {
+      if (decision.nudgedAt !== undefined) continue;
+      if ((await optionsOf(ctx, decision._id)).length === 0) continue;
+      const answers = await ctx.db
+        .query("planAnswers")
+        .withIndex("by_decision", (q) => q.eq("decisionId", decision._id))
+        .take(5000);
+      const answered = new Set(answers.map((a) => a.userId as string));
+      for (const member of await tripMemberRows(ctx, decision.tripId)) {
+        if (answered.has(member.userId) || member.userId === decision.createdBy) continue;
+        await notify(ctx, { userId: member.userId, kind: "plan_nudge", actorId: decision.createdBy, tripId: decision.tripId });
+        told++;
+      }
+      await ctx.db.patch(decision._id, { nudgedAt: Date.now() });
+    }
+    return told;
   },
 });
 
@@ -451,7 +497,53 @@ export const removeOption = mutation({
     if (!at.canLock && at.option.addedBy !== at.userId) return "forbidden";
     if (at.decision.chosenOptionId === at.option._id) return "locked_in";
     if ((await consumeRateLimit(ctx, at.userId, "plan_write")) > 0) return "rate_limited";
+    // An idea that was on the itinerary comes off it; a locked decision's item is the decision's.
+    if (at.decision.kind === "activity") await dropMoment(ctx, at.option.momentId);
     await deleteOption(ctx, at.option);
+    return "ok";
+  },
+});
+
+/**
+ * Put an idea on the itinerary: the organizer and planners. It forces
+ * nobody; the itinerary item is where the people who are in will be.
+ * Planning it again moves it.
+ */
+export const planIdea = mutation({
+  args: { optionId: v.string(), date: v.string(), time: optionalText },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const at = await seatAtOption(ctx, args.optionId);
+    if (typeof at === "string") return at;
+    if (!at.canLock || at.decision.kind !== "activity") return "forbidden";
+    if (!isTripDate(args.date)) return "invalid_dates";
+    if (args.time && !TIME_SHAPE.test(args.time)) return "invalid_time";
+    if ((await consumeRateLimit(ctx, at.userId, "plan_write")) > 0) return "rate_limited";
+    await dropMoment(ctx, at.option.momentId);
+    const momentId = await ctx.db.insert("tripMoments", {
+      tripId: at.tripId,
+      createdBy: at.userId,
+      title: at.option.title.slice(0, TITLE_MAX),
+      date: args.date,
+      time: args.time || undefined,
+      place: at.option.place,
+    });
+    await ctx.db.patch(at.option._id, { date: args.date, time: args.time || undefined, momentId });
+    return "ok";
+  },
+});
+
+/** Take an idea back off the itinerary. It stays on the board with its answers. */
+export const unplanIdea = mutation({
+  args: { optionId: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const at = await seatAtOption(ctx, args.optionId);
+    if (typeof at === "string") return at;
+    if (!at.canLock || at.decision.kind !== "activity") return "forbidden";
+    if ((await consumeRateLimit(ctx, at.userId, "plan_write")) > 0) return "rate_limited";
+    await dropMoment(ctx, at.option.momentId);
+    await ctx.db.patch(at.option._id, { date: undefined, time: undefined, momentId: undefined });
     return "ok";
   },
 });
@@ -504,7 +596,7 @@ export const lock = mutation({
       ? await ctx.db.insert("tripMoments", {
           tripId: at.tripId,
           createdBy: at.userId,
-          title: (at.decision.kind === "stay" ? `Stay: ${option.title}` : option.title).slice(0, TITLE_MAX),
+          title: (at.decision.kind === "stay" ? `Stay: ${option.title}` : `${at.decision.title}: ${option.title}`).slice(0, TITLE_MAX),
           date: day,
           time: option.time,
           place: option.place,
