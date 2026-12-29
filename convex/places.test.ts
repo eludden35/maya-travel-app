@@ -87,6 +87,7 @@ describe("reading the provider's reply", () => {
     expect(names("eiffel tower", [row("amenity", "Eiffel Tower", "France", 0.62), row("amenity", "Eiffel Storage", "France", 0.08)])).toEqual(["Eiffel Tower, France"]);
     // An address isn't a place to go, however famous.
     expect(names("10 downing street", [row("amenity", "10 Downing Street", "United Kingdom", 0.55, { street: "Downing Street", housenumber: "10" })])).toEqual([]);
+    expect(names("221b baker street", [row("amenity", "221B Baker Street", "United Kingdom", 0.89, { category: "tourism.attraction", street: "Baker Street", housenumber: "221b" })])).toEqual([]);
     const london = { lat: 51.5, lon: -0.1, state: "England" };
     expect(
       names(
@@ -94,7 +95,11 @@ describe("reading the provider's reply", () => {
         [row("city", "London", "United Kingdom", 0.2, london)],
         [row("city", "Greater London", "United Kingdom", 0.89, london), row("city", "London", "Canada", 0.61, { state: "Ontario" })],
       ),
-    ).toEqual(["London, England, United Kingdom", "London, Ontario, Canada", "Greater London, England, United Kingdom"]);
+    ).toEqual(["London, England, United Kingdom", "Greater London, England, United Kingdom", "London, Ontario, Canada"]);
+    // Some days the plain "London" isn't in the answer at all.
+    expect(
+      names("london", [row("city", "London", "Canada", 0.61, { state: "Ontario" }), row("city", "Greater London", "United Kingdom", 0.89, london)]),
+    ).toEqual(["Greater London, England, United Kingdom", "London, Ontario, Canada"]);
     // Munich comes with no importance, only popularity.
     expect(
       names("munchen", [
