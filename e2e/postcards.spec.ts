@@ -21,6 +21,7 @@ test("a member plans a moment, sends a postcard from it, and only its audience s
   await expect(alice.getByText("Path of the Gods", { exact: true })).toBeVisible();
   await alice.getByRole("button", { name: "Add a moment" }).click();
   const sheet = alice.getByRole("dialog", { name: "Add a moment" });
+  await expect(sheet.getByLabel("What's happening?")).toBeFocused();
   await sheet.getByLabel("What's happening?").fill(`Swim ${suffix}`);
   await sheet.getByLabel("Time").fill("17:30");
   await sheet.getByRole("button", { name: "Add to itinerary" }).click();

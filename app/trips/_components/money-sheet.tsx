@@ -47,9 +47,11 @@ export function MoneySheet({
   const titleId = useId();
 
   useEffect(() => {
-    if (open) {
-      dialogRef.current?.showModal();
-    }
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    // The browser starts on Close, where typing a space would shut the sheet.
+    dialog.querySelector<HTMLElement>("form :is(input:not([type=hidden]), select, textarea)")?.focus();
   }, [open]);
 
   const finish = useCallback((text: string) => {
