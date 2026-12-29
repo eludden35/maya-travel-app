@@ -7,8 +7,8 @@ import type { NextConfig } from "next";
  * The CSP still allows inline scripts and styles: Next.js injects inline
  * bootstrap scripts, and a nonce-based policy would force every page through
  * the proxy to mint a nonce. Everything else is locked to this origin, the
- * Convex deployment (its file storage serves images) and Sentry's ingest
- * hosts.
+ * Convex deployment (its file storage serves images), the map tiles and
+ * Sentry's ingest hosts.
  */
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -23,13 +23,18 @@ const convexSocketOrigin = convexOrigin.replace(/^http/, "ws");
 const sentryIngest =
   "https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io";
 
+/** Explore's map: tiles and fonts (components/jettison/map-style.ts). */
+const mapTiles = "https://tiles.openfreemap.org";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${convexOrigin}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${convexOrigin} ${convexSocketOrigin} ${sentryIngest}${isDev ? " ws:" : ""}`,
+  `connect-src 'self' ${convexOrigin} ${convexSocketOrigin} ${mapTiles} ${sentryIngest}${isDev ? " ws:" : ""}`,
+  // MapLibre's worker is served from here (scripts/copy-map-worker.mjs).
+  "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -60,6 +65,8 @@ const nextConfig: NextConfig = {
   // coding agent starts it, which dirties the tree in every agent session.
   // AGENTS.md is written by hand here and points at the bundled docs itself.
   agentRules: false,
+  // One photo at a time, already shrunk in the browser (photo-upload.ts).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

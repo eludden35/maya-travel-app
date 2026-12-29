@@ -29,7 +29,7 @@ import "server-only";
  * itself is harmless on the client; the discipline keeps the legal
  * namespace consistent.
  */
-export const CURRENT_TOS_VERSION = "v1.0-2026-04-19";
+export const CURRENT_TOS_VERSION = "v1.1-2026-12-29";
 
 /**
  * Type alias for the acceptance row's `version` column. The DB stores

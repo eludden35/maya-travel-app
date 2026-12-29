@@ -104,7 +104,7 @@ describe("trips.forProfile", () => {
     });
 
     const [card] = await as(t, ben).query(api.trips.forProfile, { profileId: olivia });
-    expect(card).toMatchObject({ faces: [], noteCount: null, expenseCount: null });
+    expect(card).toMatchObject({ faces: [], postCount: null, expenseCount: null });
     expect(JSON.stringify(card)).not.toContain("Cleo");
   });
 
@@ -133,7 +133,7 @@ describe("trips.cards", () => {
       await ctx.db.insert("tripPosts", { tripId, authorId: ben, body: "no", takenDownAt: 3 });
     });
     const [card] = await as(t, ben).query(api.trips.cards, {});
-    expect(card).toMatchObject({ memberCount: 2, noteCount: 1, expenseCount: 1 });
+    expect(card).toMatchObject({ memberCount: 2, postCount: 1, expenseCount: 1 });
     expect(card?.faces.map((face) => face.display_name)).toEqual(["Olivia", "Ben"]);
     expect(await t.query(api.trips.cards, {})).toEqual([]);
   });

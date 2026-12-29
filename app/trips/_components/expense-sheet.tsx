@@ -33,7 +33,7 @@ import {
 } from "@/lib/trip-money";
 
 /** `name` is what the form calls them ("You"); `face` is who the avatar shows. */
-export type SheetMember = { id: string; name: string; face?: string };
+export type SheetMember = { id: string; name: string; face?: string; photo?: string | null };
 
 export type ExpenseDraft = {
   payerId: string;
@@ -54,7 +54,7 @@ const LABEL = "text-sm font-medium text-ink";
 
 /** The wide ember button that ends a money form, and where it sits. */
 export const BIG_ACTION =
-  "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-ember px-5 py-3 font-display text-lg text-paper shadow-[0_8px_24px_-8px_rgb(217_83_30/0.55)] transition-colors hover:bg-ember/90 disabled:opacity-60";
+  "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-ember-deep px-5 py-3 font-display text-lg text-paper shadow-[0_8px_24px_-8px_rgb(217_83_30/0.55)] transition-colors hover:bg-ember-deep/90 disabled:opacity-60";
 export const PAGE_ACTIONS =
   "sticky bottom-(--tab-bar) z-10 -mx-4 flex flex-col gap-3 bg-paper/95 px-4 py-3 backdrop-blur-sm lg:static lg:mx-0 lg:bg-transparent lg:p-0";
 export const SHEET_ACTIONS =
@@ -167,6 +167,8 @@ export function ExpenseForm({
     const member = members.find((m) => m.id === memberId);
     return member?.face ?? member?.name ?? "";
   };
+  const photoOf = (memberId: string) =>
+    members.find((member) => member.id === memberId)?.photo ?? null;
   const nameOf = (memberId: string) =>
     members.find((member) => member.id === memberId)?.name ?? "";
   const exactLine =
@@ -316,6 +318,7 @@ export function ExpenseForm({
             <Avatar
               id={payerId}
               name={faceName(payerId)}
+              src={photoOf(payerId)}
               size="xs"
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
             />
@@ -383,6 +386,7 @@ export function ExpenseForm({
                           <Avatar
                             id={member.id}
                             name={faceName(member.id)}
+                            src={photoOf(member.id)}
                             size="lg"
                             className={cx("ring-2", on ? "ring-ember" : "ring-hairline")}
                           />
@@ -390,7 +394,7 @@ export function ExpenseForm({
                             aria-hidden="true"
                             className={cx(
                               "absolute -right-1 -bottom-1 inline-flex h-5 w-5 items-center justify-center rounded-full ring-2 ring-paper",
-                              on ? "bg-ember text-paper" : "bg-card text-secondary",
+                              on ? "bg-ember-deep text-paper" : "bg-card text-secondary",
                             )}
                           >
                             {on ? <CheckIcon className="h-3 w-3" /> : <PlusIcon className="h-3 w-3" />}
@@ -424,7 +428,7 @@ export function ExpenseForm({
               <ul className="flex flex-col gap-2">
                 {members.map((member) => (
                   <li key={member.id} className="flex items-center gap-3">
-                    <Avatar id={member.id} name={faceName(member.id)} size="sm" />
+                    <Avatar id={member.id} name={faceName(member.id)} src={photoOf(member.id)} size="sm" />
                     <label
                       htmlFor={`${id}-share-${member.id}`}
                       className="min-w-0 flex-1 wrap-anywhere"

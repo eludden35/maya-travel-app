@@ -45,7 +45,15 @@ export type TripDetails = {
   destination: string | null;
   vibes: string[];
   stamp: string | null;
+  visibility: "private" | "unlisted" | "public";
 };
+
+/** Who can see a trip's page, in picker order. */
+export const TRIP_VISIBILITIES = [
+  { value: "private", label: "Private", hint: "Only the people on the trip." },
+  { value: "unlisted", label: "Unlisted", hint: "Also anyone on Jettison with the link." },
+  { value: "public", label: "Public", hint: "Anyone on Jettison can find it and ask to join." },
+] as const satisfies readonly { value: TripDetails["visibility"]; label: string; hint: string }[];
 
 /**
  * Read a submitted trip form: trim every field and turn blanks into `null`.
@@ -60,6 +68,9 @@ export function readTripDetails(formData: FormData): TripDetails {
     destination: readText(formData, "destination") || null,
     vibes: formData.getAll("vibe").filter((vibe) => typeof vibe === "string"),
     stamp: readText(formData, "stamp") || null,
+    // Anything unexpected falls back to the closed setting.
+    visibility:
+      TRIP_VISIBILITIES.find(({ value }) => value === formData.get("visibility"))?.value ?? "private",
   };
 }
 

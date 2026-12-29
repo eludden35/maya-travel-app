@@ -8,7 +8,7 @@ import {
   revokeTripInviteAction,
   type InviteFormState,
 } from "@/app/_actions/trip-invites-actions";
-import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { ConfirmAction } from "@/app/_components/confirm-action";
 import {
   DEFAULT_INVITE_EXPIRY_DAYS,
   DEFAULT_INVITE_MAX_USES,
@@ -165,7 +165,7 @@ function LiveInvite({
           <button
             type="button"
             onClick={share}
-            className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90"
+            className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90"
           >
             Share link
           </button>
@@ -275,7 +275,7 @@ function CreateInvite({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90 disabled:opacity-60"
+        className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90 disabled:opacity-60"
       >
         {pending ? "Making link…" : "Create invite link"}
       </button>

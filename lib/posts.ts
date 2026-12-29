@@ -5,35 +5,52 @@ import { readQuery, runMutation } from "@/lib/convex/server";
 import { statusFailure, statusResult, type Failure } from "@/lib/rpc-result";
 
 /**
- * Server-only helpers for text posts inside a trip, and for reporting them
- * (Bead tripplanner-2o5.6).
- *
- * Backed by convex/posts.ts. A trip's posts are for its members only,
- * whatever the trip's visibility. Each write function checks who is calling,
- * validates, charges its rate limit (`post` and `post_daily`, or `report`)
- * in the same transaction, and answers with a status that becomes a result
- * union here.
+ * Server-only helpers for posts: trip notes and photo postcards, one kind of
+ * row (ADR 0004). Backed by convex/posts.ts, which decides who may see what
+ * and charges the `post` and `report` limits.
  *
  * Reads throw `DataAccessError` when a call fails, so an outage doesn't
  * look like a trip with no posts.
  */
 
-export type TripPost = {
+export type PostAudience = "trip" | "followers" | "public";
+
+export type Post = {
   id: string;
   author_id: string;
   author_handle: string;
   author_display_name: string;
+  author_avatar_url: string | null;
   body: string;
+  audience: PostAudience;
+  /** None on a note. */
+  photos: { id: string; url: string; alt: string; width: number | null; height: number | null }[];
+  moment: string | null;
+  /** `null` when the viewer may see the post but not the trip it's from. */
+  trip: {
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+    destination: string | null;
+    stamp: string | null;
+    member_count: number;
+  } | null;
+  reactions: { join: number; save: number; wow: number };
+  my_reactions: string[];
+  comment_count: number;
   created_at: string;
   is_own: boolean;
   taken_down: boolean;
+  /** Hidden from everyone else while a moderator looks at its reports. */
+  under_review: boolean;
   reported_by_me: boolean;
 };
 
 /** How many posts the trip page shows at a time. */
 export const TRIP_POSTS_PAGE_SIZE = 50;
 
-export type TripPostsPage = { posts: TripPost[]; hasOlder: boolean };
+export type TripPostsPage = { posts: Post[]; hasOlder: boolean };
 
 export type CreateTripPostResult =
   | { ok: true; postId: string }
@@ -42,6 +59,11 @@ export type CreateTripPostResult =
       error:
         | "not_found"
         | "invalid_body"
+        | "invalid_photo"
+        | "too_many_photos"
+        | "invalid_alt"
+        | "invalid_moment"
+        | "trip_not_public"
         | "rate_limited"
         | "unauthorized"
         | "unknown";
@@ -52,21 +74,6 @@ export type DeleteTripPostResult =
   | {
       ok: false;
       error: "not_found" | "forbidden" | "unauthorized" | "unknown";
-    };
-
-export type ReportTripPostResult =
-  | { ok: true }
-  | {
-      ok: false;
-      error:
-        | "not_found"
-        | "own_post"
-        | "already_reported"
-        | "invalid_reason"
-        | "invalid_note"
-        | "rate_limited"
-        | "unauthorized"
-        | "unknown";
     };
 
 /**
@@ -92,12 +99,38 @@ export async function getTripPosts(
   };
 }
 
-/** Post `body` in a trip the caller belongs to. The RPC trims and checks it. */
+export type FeedPage = { posts: Post[]; next: number | null };
+
+/** The viewer's feed, newest first; `next` is the cursor for older posts. */
+export async function getFeed(before: number | null): Promise<FeedPage> {
+  return await readQuery(api.posts.feed, { before }, "getFeed");
+}
+
+/** `null` when it doesn't exist or the viewer may not see it. */
+export async function getPost(postId: string): Promise<Post | null> {
+  return await readQuery(api.posts.get, { postId }, "getPost");
+}
+
+export async function listProfilePosts(profileId: string): Promise<Post[]> {
+  return await readQuery(api.posts.byAuthor, { profileId }, "listProfilePosts");
+}
+
+/** What the viewer pressed Save on, latest first. */
+export async function listSavedPosts(): Promise<Post[]> {
+  return await readQuery(api.posts.saved, {}, "listSavedPosts");
+}
+
+/** Post in a trip the caller belongs to: a note, or a postcard with photos. */
 export async function createTripPost(
   tripId: string,
   body: string,
+  postcard: {
+    audience?: PostAudience;
+    photos?: { imageId: string; alt: string }[];
+    momentId?: string | null;
+  } = {},
 ): Promise<CreateTripPostResult> {
-  const result = await runMutation(api.posts.create, { tripId, body }, "createTripPost");
+  const result = await runMutation(api.posts.create, { tripId, body, ...postcard }, "createTripPost");
   if (result?.status === "ok" && result.postId) {
     return { ok: true, postId: result.postId };
   }
@@ -112,36 +145,19 @@ export async function deleteTripPost(
   return statusResult("deleteTripPost", status, DELETE_TRIP_POST_ERRORS);
 }
 
-/**
- * Report someone else's post to the moderators. Its author isn't told, and
- * only the reporter and moderators can read the report.
- */
-export async function reportTripPost(
-  postId: string,
-  reason: string,
-  note: string | null,
-): Promise<ReportTripPostResult> {
-  const status = await runMutation(api.posts.report, { postId, reason, note }, "reportTripPost");
-  return statusResult("reportTripPost", status, REPORT_TRIP_POST_ERRORS);
-}
-
 const CREATE_TRIP_POST_ERRORS: readonly Failure<CreateTripPostResult>[] = [
   "not_found",
   "invalid_body",
+  "invalid_photo",
+  "too_many_photos",
+  "invalid_alt",
+  "invalid_moment",
+  "trip_not_public",
   "rate_limited",
   "unauthorized",
 ];
 const DELETE_TRIP_POST_ERRORS: readonly Failure<DeleteTripPostResult>[] = [
   "not_found",
   "forbidden",
-  "unauthorized",
-];
-const REPORT_TRIP_POST_ERRORS: readonly Failure<ReportTripPostResult>[] = [
-  "not_found",
-  "own_post",
-  "already_reported",
-  "invalid_reason",
-  "invalid_note",
-  "rate_limited",
   "unauthorized",
 ];

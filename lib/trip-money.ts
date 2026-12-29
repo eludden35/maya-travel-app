@@ -24,6 +24,7 @@ export type Person = {
   name: string;
   isViewer: boolean;
   hasLeft: boolean;
+  photo?: string;
 };
 
 export type People = (id: string) => Person;
@@ -34,13 +35,13 @@ export type People = (id: string) => Person;
  * row whose name couldn't be read, so a row never shows a raw id.
  */
 export function peopleFrom(
-  members: readonly { profile_id: string; display_name: string }[],
+  members: readonly { profile_id: string; display_name: string; avatar_url?: string | null }[],
   formerMembers: readonly { profile_id: string; display_name: string }[],
   viewerId: string,
 ): People {
   const known = new Map<string, Person>();
   const add = (
-    row: { profile_id: string; display_name: string },
+    row: { profile_id: string; display_name: string; avatar_url?: string | null },
     hasLeft: boolean,
   ) =>
     known.set(row.profile_id, {
@@ -48,6 +49,7 @@ export function peopleFrom(
       name: row.display_name,
       isViewer: row.profile_id === viewerId,
       hasLeft,
+      ...(row.avatar_url ? { photo: row.avatar_url } : {}),
     });
   formerMembers.forEach((row) => add(row, true));
   members.forEach((row) => add(row, false));

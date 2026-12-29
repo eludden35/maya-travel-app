@@ -4,7 +4,7 @@ import { DataAccessError } from "@/lib/errors";
 import { formatTripDates } from "@/lib/trip-dates";
 import { listTripsForViewer } from "@/lib/trips";
 
-export type TripChoice = { id: string; name: string; dates: string };
+export type TripChoice = { id: string; name: string; dates: string; coverUrl: string | null };
 
 /**
  * The caller's own trips for the Create menu's "which trip?" step, newest
@@ -18,6 +18,7 @@ export async function listMyTripsAction(): Promise<TripChoice[] | null> {
       id: trip.id,
       name: trip.name,
       dates: formatTripDates(trip.start_date, trip.end_date),
+      coverUrl: trip.cover_url,
     }));
   } catch (error) {
     if (!(error instanceof DataAccessError)) throw error;

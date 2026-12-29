@@ -8,7 +8,7 @@ import {
   voidPaymentAction,
 } from "@/app/_actions/trip-money-actions";
 import { PostTime } from "@/app/_components/post-time";
-import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { ConfirmAction } from "@/app/_components/confirm-action";
 import { BigMoney } from "@/app/trips/_components/big-money";
 import {
   BIG_ACTION,
@@ -16,6 +16,7 @@ import {
   type SheetMember,
 } from "@/app/trips/_components/expense-sheet";
 import { PaymentSheet } from "@/app/trips/_components/payment-sheet";
+import { RemindButton } from "@/app/trips/_components/remind-button";
 import { ScrollToHash } from "@/app/trips/_components/scroll-to-hash";
 import { Avatar } from "@/components/jettison/avatar";
 import {
@@ -52,7 +53,7 @@ import { getTripFormerMembers, type TripMemberWithProfile } from "@/lib/trips";
 
 const EYEBROW = "font-mono text-xs uppercase tracking-[0.2em] text-secondary";
 const FOOT_LINK =
-  "flex min-h-11 items-center justify-center gap-1.5 border-t border-hairline pt-3 text-sm font-medium text-ink hover:text-ember";
+  "flex min-h-11 items-center justify-center gap-1.5 border-t border-hairline pt-3 text-sm font-medium text-ink hover:text-ember-deep";
 const LEADER =
   "min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-secondary/60";
 const QUIET_BUTTON =
@@ -197,6 +198,7 @@ export function toSheetMembers(
     id: member.profile_id,
     name: member.profile_id === viewerId ? "You" : member.display_name,
     face: member.display_name,
+    photo: member.avatar_url,
   }));
 }
 
@@ -293,7 +295,7 @@ function Hero({
       {standing.kind === "settled" ? (
         <p
           aria-hidden="true"
-          className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-xs font-bold tracking-[0.2em] text-ember uppercase"
+          className="animate-stamp absolute top-4 right-4 -rotate-6 rounded border-2 border-ember px-2 py-0.5 font-mono text-xs font-bold tracking-[0.2em] text-ember-deep uppercase"
         >
           Settled
         </p>
@@ -385,7 +387,7 @@ function SettleUp({
   record: Parameters<typeof PaymentSheet>[0]["action"];
   hasExpenses: boolean;
 }) {
-  const { currency, viewerId, people, others } = context;
+  const { tripId, currency, viewerId, people, others } = context;
 
   if (payments.length === 0) {
     return (
@@ -420,7 +422,7 @@ function SettleUp({
               className="flex flex-col gap-3 rounded-xl bg-card/60 p-4"
             >
               <div className="flex items-center gap-3">
-                <Avatar id={payment.from} name={from.name} />
+                <Avatar id={payment.from} name={from.name} src={from.photo ?? null} />
                 <span className="min-w-0 wrap-anywhere">{line}</span>
                 <span aria-hidden="true" className={LEADER} />
                 <span className="shrink-0 font-mono tabular-nums text-ink">{amount}</span>
@@ -445,6 +447,9 @@ function SettleUp({
                 <p className="text-sm text-secondary">
                   One of them has left the trip, so this can&apos;t be marked here.
                 </p>
+              ) : null}
+              {payment.canMark && payment.to === viewerId ? (
+                <RemindButton tripId={tripId} profileId={payment.from} name={from.name} />
               ) : null}
             </li>
           );

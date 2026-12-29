@@ -21,7 +21,7 @@ import {
   updateExpense,
 } from "@/lib/expenses";
 import { isCurrencyCode, type CurrencyCode } from "@/lib/money";
-import { recordSettlement, voidSettlement } from "@/lib/settlements";
+import { recordSettlement, remindMember, voidSettlement } from "@/lib/settlements";
 import { getTripById } from "@/lib/trips";
 import { isRecordId } from "@/lib/record-id";
 
@@ -195,3 +195,20 @@ function expenseError(
           : null;
   return { field, message: EXPENSE_COPY[code] };
 }
+
+/** Answers with what to tell whoever pressed Remind. */
+export async function remindAction(tripId: string, profileId: string): Promise<string> {
+  if (!isRecordId(tripId) || !isRecordId(profileId)) return REMIND_COPY.not_found;
+  const result = await remindMember(tripId, profileId);
+  return result.ok ? "Reminder sent." : REMIND_COPY[result.error];
+}
+
+const REMIND_COPY = {
+  not_found: "This trip isn't available anymore.",
+  not_a_member: "They're no longer on this trip.",
+  nothing_owed: "They don't owe anything now.",
+  already_reminded: "You reminded them in the last day. Give it a little time.",
+  rate_limited: "That's a lot for one hour. Try again in a little while.",
+  unauthorized: "Your session ended. Sign in again to keep going.",
+  unknown: "Something went wrong. Please try again.",
+} as const;

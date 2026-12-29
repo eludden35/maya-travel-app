@@ -9,7 +9,7 @@ import { ShieldIcon } from "@/components/jettison/icons";
 import { PageHeader } from "@/components/jettison/page-header";
 import { reportReasonLabel } from "@/lib/post-fields";
 import { requireProfileFor } from "@/lib/profiles";
-import { listDecidedReports, listOpenReports, type ReportRow } from "@/lib/reports";
+import { listDecidedReports, listOpenReports, type ReportRow, type ReportTarget } from "@/lib/reports";
 
 export const metadata: Metadata = {
   title: "Moderation · Jettison",
@@ -20,8 +20,26 @@ const HEADING =
 
 const NOTE_STATE: Record<string, string> = {
   up: "Still up",
+  hidden: "Hidden until you decide",
   taken_down: "Taken down",
   deleted: "Deleted by its author",
+};
+
+const TARGET: Record<ReportTarget, string> = {
+  trip_post: "post",
+  comment: "comment",
+  message: "message",
+  profile: "profile",
+  trip: "trip",
+};
+
+/** What taking it down does. */
+const EFFECT: Record<ReportTarget, string> = {
+  trip_post: "Taking it down hides it from everyone but its author.",
+  comment: "Taking it down hides it from everyone but its author.",
+  message: "Taking it down hides it from the person who got it.",
+  profile: "Taking it down removes the photo and the bio. The name and account stay.",
+  trip: "Taking it down makes the trip private and removes its cover.",
 };
 
 /**
@@ -56,7 +74,7 @@ export default async function ReportsPage() {
           <div className="flex items-center gap-3 rounded-xl border border-hairline bg-card/50 px-4 py-3">
             <ShieldIcon className="h-5 w-5 shrink-0 text-ember" />
             <p className="text-sm text-secondary">
-              You&apos;re reviewing what people on trips have reported.
+              You&apos;re reviewing what people have reported.
             </p>
           </div>
         </div>
@@ -118,7 +136,7 @@ export default async function ReportsPage() {
                     {reportReasonLabel(report.reason)}: {report.reported_text}
                   </p>
                   <p className="font-mono text-xs text-secondary">
-                    Note {NOTE_STATE[report.target_state]?.toLowerCase() ?? report.target_state}
+                    {NOTE_STATE[report.target_state]?? report.target_state}
                   </p>
                   {report.decision_note ? (
                     <p className="text-sm italic whitespace-pre-line wrap-anywhere">
@@ -147,6 +165,7 @@ function OpenReport({ report }: { report: ReportRow }) {
       <header className="flex flex-col gap-1">
         <h3 id={titleId} className="font-display text-2xl leading-tight">
           {reportReasonLabel(report.reason)}
+          <span className="text-secondary"> · {TARGET[report.target_type]}</span>
         </h3>
         <p className="text-sm text-secondary wrap-anywhere">
           Reported by {report.reporter_display_name ?? "a deleted account"}
@@ -168,6 +187,18 @@ function OpenReport({ report }: { report: ReportRow }) {
         <blockquote className="whitespace-pre-line wrap-anywhere leading-relaxed text-body">
           {report.reported_text}
         </blockquote>
+        {report.photos.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {report.photos.map((photo) => (
+              <li key={photo.url}>
+                <a href={photo.url} target="_blank" rel="noreferrer" aria-label={`Open full size: ${photo.alt || "photo"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- already sized on upload */}
+                  <img src={photo.url} alt={photo.alt} className="aspect-square w-full rounded-md object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <figcaption className="flex flex-col gap-1 text-sm text-secondary">
           <span className="wrap-anywhere">
             <span aria-hidden="true">— </span>
@@ -175,8 +206,13 @@ function OpenReport({ report }: { report: ReportRow }) {
             {report.author_handle ? (
               <span className="font-mono text-xs"> @{report.author_handle}</span>
             ) : null}
-            {" in "}
-            <span className="text-ink">{report.trip_name ?? "a deleted trip"}</span>
+            {report.target_type === "message" ? " in a direct message" : null}
+            {report.target_type === "profile" || report.target_type === "message" ? null : (
+              <>
+                {" in "}
+                <span className="text-ink">{report.trip_name ?? "a deleted trip"}</span>
+              </>
+            )}
           </span>
           <span className="self-start font-mono text-xs uppercase tracking-[0.15em] px-2 py-1 rounded border border-hairline">
             {NOTE_STATE[report.target_state] ?? report.target_state}
@@ -186,8 +222,9 @@ function OpenReport({ report }: { report: ReportRow }) {
 
       <ReportDecision
         action={decideReportAction.bind(null, report.id)}
-        subject={`${author}'s note`}
-        noteIsUp={report.target_state === "up"}
+        subject={`${author}'s ${TARGET[report.target_type]}`}
+        effect={EFFECT[report.target_type]}
+        isUp={report.target_state === "up" || report.target_state === "hidden"}
       />
     </article>
   );

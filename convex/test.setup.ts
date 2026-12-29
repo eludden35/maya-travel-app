@@ -1,8 +1,12 @@
 import { convexTest } from "convex-test";
 
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import emailCodeSchema from "./emailCode/schema";
 import schema from "./schema";
+// Convex Auth's own component, compiled: its test helper ships as TypeScript
+// that this project's compiler settings don't take.
+import authSchema from "../node_modules/@convex-dev/auth/dist/component/schema.js";
 
 /**
  * convex-test harness. Signed-in callers are `t.withIdentity({ subject })`
@@ -23,6 +27,8 @@ const emailCodeModules = Object.fromEntries(
     .map(([path, load]) => [path.replace("./emailCode/", "./"), load]),
 );
 
+const authModules = import.meta.glob("../node_modules/@convex-dev/auth/dist/component/**/*.js");
+
 declare global {
   interface ImportMeta {
     /** Vite's module glob (vitest transforms the call). */
@@ -34,6 +40,7 @@ declare global {
 export function newTest() {
   const t = convexTest(schema, modules);
   t.registerComponent("emailCode", emailCodeSchema, emailCodeModules);
+  t.registerComponent("auth", authSchema, authModules);
   return t;
 }
 
@@ -71,5 +78,35 @@ export function as(t: Test, userId: Id<"users">) {
 export async function allowlist(t: Test, entry: string) {
   await t.run(async (ctx) => {
     await ctx.db.insert("onboardingAllowlist", { entry });
+  });
+}
+
+export async function storeFile(t: Test, type = "image/jpeg"): Promise<Id<"_storage">> {
+  return await t.run(async (ctx) =>
+    ctx.storage.store(new Blob([new Uint8Array([1, 2, 3, 4])], { type })),
+  );
+}
+
+/** A recorded, unused photo. */
+export async function newUpload(
+  t: Test,
+  userId: Id<"users">,
+  use: "avatar" | "cover" | "post",
+): Promise<string> {
+  const storageId = await storeFile(t);
+  return (await as(t, userId).mutation(api.images.record, { storageId, use, width: 4, height: 3 }))!;
+}
+
+/** Put people straight on a trip, without an invite. */
+export async function addMembers(t: Test, tripId: string, ...userIds: Id<"users">[]) {
+  await t.run(async (ctx) => {
+    for (const userId of userIds) {
+      await ctx.db.insert("tripMembers", {
+        tripId: tripId as Id<"trips">,
+        userId,
+        role: "member",
+        joinedAt: Date.now(),
+      });
+    }
   });
 }

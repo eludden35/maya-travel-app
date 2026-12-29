@@ -8,7 +8,7 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-const NO_LOOK = { destination: null, vibes: [], stamp: null };
+const NO_LOOK = { destination: null, vibes: [], stamp: null, visibility: "private" };
 
 describe("readTripDetails", () => {
   it("trims every field", () => {

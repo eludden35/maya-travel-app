@@ -12,9 +12,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Plan a trip (Bead tripplanner-718, test plan S2 step 1). Creates a private
- * trip through `create_trip`; the action redirects to the new trip's page.
- * Private only in UAT-1, so there is no visibility choice (S2-N1).
+ * Plan a trip (Bead tripplanner-718, test plan S2 step 1). The action
+ * redirects to the new trip's page. Private unless they choose otherwise.
  */
 export default async function NewTripPage() {
   const profile = await requireProfileFor("/trips/new");
@@ -25,7 +24,7 @@ export default async function NewTripPage() {
         <PageHeader title="Plan a trip" backHref="/trips" backLabel="Back to your trips" />
         <div className="rounded-xl border border-hairline bg-paper p-5 pb-0 sm:p-7 sm:pb-0">
           <p className="mb-6 text-sm leading-relaxed text-secondary">
-            Start with a name; the rest can wait. Trips are private: only the
+            Start with a name; the rest can wait. Trips start private: only the
             people you invite will see it.
           </p>
         <TripForm
@@ -39,6 +38,7 @@ export default async function NewTripPage() {
             destination: "",
             vibes: [],
             stamp: "",
+            visibility: "private",
           }}
           currencyEditable
           submitLabel="Create trip"

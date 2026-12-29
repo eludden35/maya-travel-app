@@ -128,3 +128,84 @@ export const GlobeIcon = (p: IconProps) => (
     <path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />
   </Glyph>
 );
+
+export const PhotoIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M4 17l5-4.5 3.5 3L16 12l4.5 4" />
+  </Glyph>
+);
+
+export const SendIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
+  </Glyph>
+);
+
+export const PeopleIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="9" cy="9" r="3" />
+    <path d="M3 19c1-3 3.5-4 6-4s5 1 6 4" />
+    <circle cx="17" cy="8" r="2.5" />
+    <path d="M15.5 14c2.5-.6 4.5.6 5.5 3" />
+  </Glyph>
+);
+
+/** A small pennant: "I'd join". */
+export const JoinIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M6 4v16" />
+    <path d="M6 5h12l-3 3 3 3H6" fill="currentColor" />
+  </Glyph>
+);
+
+/** A folded map corner: save for later. */
+export const SaveIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 4h12l4 4v12H4z" />
+    <path d="M16 4v4h4M8 12h8M8 16h5" />
+  </Glyph>
+);
+
+/** A bursting sun. */
+export const WowIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="12" cy="12" r="3.5" />
+    <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4" />
+  </Glyph>
+);
+
+export const CommentIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 5h16v11H8l-4 4z" />
+  </Glyph>
+);
+
+export const MailIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </Glyph>
+);
+
+/** The pennant: something happened. */
+export const AlertsIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M5 3v18M5 4h12.5l-3 3.5 3 3.5H5" />
+  </Glyph>
+);
+
+export const ExploreIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+  </Glyph>
+);
+
+export const SearchIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Glyph>
+);

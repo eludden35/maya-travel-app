@@ -37,3 +37,19 @@ export const sweep = internalMutation({
     return null;
   },
 });
+
+const ALERTS_KEPT_FOR_MS = 90 * 86_400_000;
+
+/** Alerts older than 90 days go, read or not. */
+export const sweepAlerts = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const old = await ctx.db
+      .query("notifications")
+      .withIndex("by_updated", (q) => q.lt("updatedAt", Date.now() - ALERTS_KEPT_FOR_MS))
+      .take(1000);
+    for (const alert of old) await ctx.db.delete(alert._id);
+    return old.length;
+  },
+});

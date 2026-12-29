@@ -2,12 +2,13 @@
 
 import { useActionState, useId, useRef, useState } from "react";
 
-import type { ReportFormState } from "@/app/_actions/trip-posts-actions";
+import { fileReportAction } from "@/app/_actions/reports-actions";
 import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/post-fields";
+import type { ReportTarget } from "@/lib/reports";
 
 /**
- * Report someone's note to the moderators (Bead tripplanner-2o5.6; test plan
- * S6 step 2).
+ * Report something to the moderators (Bead tripplanner-2o5.6; test plan S6
+ * step 2).
  *
  * A native modal <dialog>, like ConfirmAction: showModal() traps focus,
  * Escape closes it, focus returns to the trigger, and Cancel comes first.
@@ -16,17 +17,25 @@ import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/post-fields";
  * follows, so the thank-you stays on screen. The fields are controlled, so a
  * refusal (the rate limit, say) keeps the chosen reason and note.
  */
-export function ReportNote({
-  action,
+export function ReportButton({
+  target,
+  id: targetId,
+  what,
   authorName,
   reported,
+  small = false,
 }: {
-  action: (state: ReportFormState, formData: FormData) => Promise<ReportFormState>;
+  target: ReportTarget;
+  id: string;
+  /** Names it in the dialog: "note", "postcard", "profile". */
+  what: string;
   authorName: string;
   reported: boolean;
+  /** Small text, under a comment or message. */
+  small?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [state, formAction, pending] = useActionState(action, {
+  const [state, formAction, pending] = useActionState(fileReportAction.bind(null, target, targetId), {
     error: null,
     reported: false,
   });
@@ -35,19 +44,21 @@ export function ReportNote({
   const id = useId();
   const close = () => dialogRef.current?.close();
 
+  const size = small ? "px-2 text-xs" : "px-3 text-sm";
+
   return (
     <>
       {reported ? (
-        <span className="shrink-0 inline-flex items-center min-h-11 px-3 text-sm text-secondary">
+        <span className={`shrink-0 inline-flex items-center min-h-11 text-secondary ${size}`}>
           Reported
         </span>
       ) : (
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Report ${authorName}'s note`}
+          aria-label={`Report ${authorName}'s ${what}`}
           onClick={() => dialogRef.current?.showModal()}
-          className="shrink-0 h-11 px-3 rounded-md text-sm text-secondary hover:text-ink hover:bg-paper"
+          className={`shrink-0 h-11 rounded-md text-secondary hover:text-ink hover:bg-paper ${size}`}
         >
           Report
         </button>
@@ -69,7 +80,7 @@ export function ReportNote({
               type="button"
               autoFocus
               onClick={close}
-              className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90"
+              className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90"
             >
               Done
             </button>
@@ -77,7 +88,7 @@ export function ReportNote({
         ) : (
           <form action={formAction} className="flex flex-col gap-4 p-6">
             <h2 id={`${id}-title`} className="font-display text-2xl leading-tight">
-              Report this note?
+              Report this {what}?
             </h2>
             <p className="text-sm text-secondary leading-relaxed">
               {`Only the Jettison team sees reports. ${authorName} won't be told who reported it.`}

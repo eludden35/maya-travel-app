@@ -19,21 +19,34 @@ const TONES = [
 ] as const;
 
 /**
- * Someone's face. Until people can add a photo (phase 2) it's their initial
- * on a color picked from their id, so it stays the same everywhere.
+ * Someone's face: their photo, or their initial on a color picked from their
+ * id, so it stays the same everywhere.
  * Decorative: their name is always beside it.
  */
 export function Avatar({
   id,
   name,
+  src,
   size = "md",
   className,
 }: {
   id: string;
   name: string;
+  src: string | null;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- already sized on upload
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className={cx("shrink-0 rounded-full bg-card object-cover", SIZES[size], className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"
@@ -54,7 +67,7 @@ export function AvatarStack({
   total,
   size = "xs",
 }: {
-  people: { id: string; name: string }[];
+  people: { id: string; name: string; src: string | null }[];
   /** Everyone, including those not shown. */
   total: number;
   size?: keyof typeof SIZES;

@@ -8,10 +8,14 @@ import {
   leaveTripAction,
   removeTripMemberAction,
 } from "@/app/_actions/trips-actions";
-import { ConfirmAction } from "@/app/trips/_components/confirm-action";
+import { ReportButton } from "@/app/_components/report-button";
+import { ConfirmAction } from "@/app/_components/confirm-action";
 import { InvitePanel, type PanelInvite } from "@/app/trips/_components/invite-panel";
+import { JoinCard } from "@/app/trips/_components/join-card";
+import { JoinRequests } from "@/app/trips/_components/join-requests";
 import { TripMoney, TripMoneySkeleton } from "@/app/trips/_components/trip-money";
-import { TripNotes, TripNotesSkeleton } from "@/app/trips/_components/trip-notes";
+import { TripItinerary } from "@/app/trips/_components/trip-itinerary";
+import { PublicPosts, TabSkeleton, TripPosts } from "@/app/trips/_components/trip-posts";
 import { AppShell } from "@/components/jettison/app-shell";
 import { Avatar } from "@/components/jettison/avatar";
 import { BackIcon, LockIcon } from "@/components/jettison/icons";
@@ -20,6 +24,7 @@ import { TripCover, TripStamp } from "@/components/jettison/trip-cover";
 import { Destination } from "@/components/jettison/trip-postcard";
 import { cx } from "@/lib/cx";
 import { isCurrencyCode } from "@/lib/money";
+import { getJoinStanding, listJoinRequests } from "@/lib/join-requests";
 import { requireProfileFor } from "@/lib/profiles";
 import { formatTripDates, formatTripLength } from "@/lib/trip-dates";
 import {
@@ -58,16 +63,17 @@ const DESTRUCTIVE_BUTTON =
   "h-12 w-full rounded-md border border-error/40 bg-paper px-6 font-medium text-error hover:bg-error/5 sm:w-auto";
 
 const TABS = [
+  { id: "itinerary", label: "Itinerary" },
+  { id: "posts", label: "Posts" },
   { id: "money", label: "Money" },
-  { id: "notes", label: "Notes" },
   { id: "members", label: "Members" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 /**
  * A trip's page (Bead tripplanner-718), in the v0 design: a cover and the
- * details, then Money, Notes and Members as tabs (`?tab=`). Only the open tab
- * loads.
+ * details, then Itinerary, Posts, Money and Members as tabs (`?tab=`). Only the
+ * open tab loads.
  *
  * - Signed out: sign-in first, before anything loads (test plan S2-N2).
  * - Can't see the trip, or it doesn't exist: the same "not found" (S2-N3).
@@ -102,28 +108,33 @@ export default async function TripPage({
   const isOrganizer = trip.organizer_id === profile.id;
   // Only the organizer can read a trip's links (tripplanner-2o5.1), and only
   // links from an allow-listed organizer let new accounts in (tripplanner-x6a).
-  const [invite, admitsNewAccounts] = isOrganizer
-    ? await Promise.all([getNewestTripInvite(trip.id), canInviteNewAccounts()])
-    : [null, true];
+  const [invite, admitsNewAccounts, joinRequests] = isOrganizer
+    ? await Promise.all([
+        getNewestTripInvite(trip.id),
+        canInviteNewAccounts(),
+        listJoinRequests(trip.id),
+      ])
+    : [null, true, []];
+  const joinStanding = isMember ? "closed" : await getJoinStanding(trip.id);
   const length = formatTripLength(trip.start_date, trip.end_date);
   const { before, tab: tabParam } = await searchParams;
-  // "Show older notes" pages by the oldest note shown so far.
-  const notesBefore = typeof before === "string" && isRecordId(before) ? before : null;
+  // "Show older posts" pages by the oldest post shown so far.
+  const postsBefore = typeof before === "string" && isRecordId(before) ? before : null;
   const tab: Tab = TABS.find(({ id: tabId }) => tabId === tabParam)?.id ?? "money";
 
   return (
     <AppShell profile={profile}>
       <div className="mx-auto flex max-w-3xl flex-col gap-4 xl:max-w-4xl">
         <Link
-          href="/trips"
+          href={isMember ? "/trips" : "/explore"}
           className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start px-2 text-sm text-secondary hover:text-ink"
         >
-          <BackIcon className="h-4 w-4" /> Your trips
+          <BackIcon className="h-4 w-4" /> {isMember ? "Your trips" : "Explore"}
         </Link>
 
         <header className="overflow-hidden rounded-xl border border-hairline bg-paper">
-          <div className="relative h-20 sm:h-32">
-            <TripCover tripId={trip.id} wide />
+          <div className={cx("relative", trip.cover_url ? "h-44 sm:h-64" : "h-20 sm:h-32")}>
+            <TripCover tripId={trip.id} src={trip.cover_url} wide />
             <TripStamp trip={trip} className="absolute top-3 left-3 sm:left-4" />
           </div>
           <div className="flex flex-col gap-1.5 p-4 sm:p-6">
@@ -174,7 +185,7 @@ export default async function TripPage({
         {isMember ? (
           <>
             <nav aria-label="Trip sections" className="border-b border-hairline">
-              <ul className="flex gap-6">
+              <ul className="flex justify-between gap-4 sm:justify-start sm:gap-6">
                 {TABS.map(({ id: tabId, label }) => (
                   <li key={tabId}>
                     <Link
@@ -189,6 +200,12 @@ export default async function TripPage({
                       )}
                     >
                       {label}
+                      {tabId === "members" && joinRequests.length > 0 ? (
+                        <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember-deep px-1 text-xs text-paper">
+                          {joinRequests.length}
+                          <span className="sr-only"> asking to join</span>
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}
@@ -207,14 +224,21 @@ export default async function TripPage({
               </Suspense>
             ) : null}
 
-            {tab === "notes" ? (
-              <Suspense key="notes" fallback={<TripNotesSkeleton />}>
-                <TripNotes tripId={trip.id} before={notesBefore} />
+            {tab === "itinerary" ? (
+              <Suspense key="itinerary" fallback={<TabSkeleton title="Itinerary" loading="Loading the itinerary…" />}>
+                <TripItinerary tripId={trip.id} startsOn={trip.start_date} />
+              </Suspense>
+            ) : null}
+
+            {tab === "posts" ? (
+              <Suspense key="posts" fallback={<TabSkeleton title="Posts" loading="Loading posts…" />}>
+                <TripPosts tripId={trip.id} before={postsBefore} />
               </Suspense>
             ) : null}
 
             {tab === "members" ? (
               <div className="flex flex-col gap-8">
+                <JoinRequests tripId={trip.id} requests={joinRequests} />
                 {isOrganizer ? (
                   <InvitePanel
                     tripId={trip.id}
@@ -229,13 +253,19 @@ export default async function TripPage({
             ) : null}
           </>
         ) : (
+          <>
+          <JoinCard tripId={trip.id} standing={joinStanding} />
           <StateCard
             icon={<LockIcon className="h-8 w-8 text-secondary" />}
             title="The rest is for the people going."
           >
-            Only the people on this trip can see who&apos;s going, the notes and
-            the money.
+            Only the people on this trip can see who&apos;s going, the plan and the money.
           </StateCard>
+          <PublicPosts tripId={trip.id} />
+          <div className="self-start">
+            <ReportButton target="trip" id={trip.id} what="trip" authorName="The organizer" reported={false} />
+          </div>
+          </>
         )}
       </div>
     </AppShell>
@@ -270,9 +300,9 @@ function Members({
               href={`/profile/${member.handle}`}
               className="group flex min-w-0 flex-1 items-center gap-3"
             >
-              <Avatar id={member.profile_id} name={member.display_name} />
+              <Avatar id={member.profile_id} name={member.display_name} src={member.avatar_url} />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium text-ink group-hover:text-ember">
+                <span className="truncate font-medium text-ink group-hover:text-ember-deep">
                   {member.display_name}
                 </span>
                 <span className="truncate text-xs text-secondary">

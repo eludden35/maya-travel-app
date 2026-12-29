@@ -7,7 +7,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-const LAST_UPDATED = "2026-04-19";
+const LAST_UPDATED = "2026-12-29";
 
 export const metadata: Metadata = {
   title: "Terms of Service · Jettison",
@@ -58,7 +58,7 @@ export default function TermsOfServicePage() {
               only ever visible to members of the trip it belongs to
             </strong>
             , regardless of trip visibility or any follow relationship. A
-            public trip shares its itinerary, posts, and photos; it never
+            public trip shares its name, dates, description, and the posts its members make public; it never
             shares amounts.
           </p>
         </Section>
@@ -101,40 +101,22 @@ export default function TermsOfServicePage() {
             we have to keep for a reasonable rolling window for safety and
             recovery.
           </p>
-          <p>
-            Every image you upload is reviewed before publication. See the
-            next section for what that means in practice.
-          </p>
         </Section>
 
-        <Section number="05" heading="Image review">
+        <Section number="05" heading="Photos and reports">
           <p>
-            When you upload an image — a profile avatar, a trip post photo,
-            anything else — it enters a private holding state and is{" "}
-            <strong className="font-medium text-ink">
-              invisible to everyone but you
-            </strong>{" "}
-            until it is approved. While it is in holding we strip the GPS
-            coordinates from its EXIF metadata, run automated CSAM scanning,
-            and route it to a human moderator for review.
+            Photos you add (a profile photo, a trip&rsquo;s cover, a postcard)
+            show right away to the people you share them with. We remove the
+            location and other hidden details from each one before we store
+            it. We don&rsquo;t review photos before they appear.
           </p>
           <p>
-            The moderator does one of three things. They{" "}
-            <strong className="font-medium text-ink">approve</strong> the
-            image, and it becomes visible per the visibility setting of the
-            surrounding trip or profile. They{" "}
-            <strong className="font-medium text-ink">reject</strong> it, in
-            which case it stays invisible to everyone but you and the
-            moderator, and you may appeal once by replying to the moderation
-            email. Or they{" "}
-            <strong className="font-medium text-ink">quarantine</strong> it,
-            which we are legally required to do for content like CSAM, and
-            we report it to the appropriate authorities.
-          </p>
-          <p>
-            The target turnaround at MVP is under 24 hours. Throughput will
-            get faster as our automated pre-classification matures, but the
-            human review step is not optional.
+            Anyone who can see something can report it. When three people
+            report the same post, it&rsquo;s hidden until a moderator decides.
+            A moderator either dismisses the report or takes the content
+            down; a post that&rsquo;s taken down stays visible only to the
+            person who wrote it. We report child sexual abuse material to the
+            appropriate authorities.
           </p>
         </Section>
 
@@ -162,7 +144,7 @@ export default function TermsOfServicePage() {
           <p>
             Jettison may suspend, restrict, or terminate an account that
             violates these Terms or the Community Guidelines. Jettison may
-            remove content that violates the image review policy or the
+            remove content that violates the photo and report rules or the
             Community Guidelines. Jettison cooperates with law enforcement
             where required by valid legal process and pushes back where the
             process is overbroad or the request is unlawful.
@@ -250,7 +232,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
         Section {number}
       </p>
       <h2 className="font-display text-xl sm:text-2xl leading-snug">

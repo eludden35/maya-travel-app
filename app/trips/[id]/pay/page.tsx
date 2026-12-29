@@ -90,7 +90,7 @@ export default async function PayPage({
                     href={`/profile/${payee.handle}`}
                     className="flex items-center gap-3 rounded-xl border border-hairline bg-paper px-4 py-3 hover:border-ember/40"
                   >
-                    <Avatar id={payee.profile_id} name={payee.display_name} size="lg" />
+                    <Avatar id={payee.profile_id} name={payee.display_name} src={payee.avatar_url} size="lg" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-lg leading-tight wrap-anywhere text-ink">
                         {payee.display_name}
@@ -140,7 +140,7 @@ export default async function PayPage({
                       <li key={p.to}>
                         <Link
                           href={`/trips/${trip.id}/pay?to=${p.to}`}
-                          className="flex min-h-12 items-center justify-between gap-3 text-sm text-ink hover:text-ember"
+                          className="flex min-h-12 items-center justify-between gap-3 text-sm text-ink hover:text-ember-deep"
                         >
                           <span className="wrap-anywhere">{ledgerName(people(p.to))}</span>
                           <span className="font-mono tabular-nums">

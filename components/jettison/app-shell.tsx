@@ -10,9 +10,6 @@ import type { ProfileRow } from "@/lib/profiles";
  * The frame around every signed-in screen, from the v0 design: a side rail
  * and an optional right column on wide screens, a top bar everywhere, and a
  * bottom tab bar on phones and tablets.
- *
- * Navigation lists only screens that exist. Explore, alerts, messages and
- * search join it as their phases ship (the MVP build plan).
  */
 export function AppShell({
   profile,

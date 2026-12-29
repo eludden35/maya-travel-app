@@ -28,7 +28,7 @@ export function JoinButton({
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90 disabled:opacity-60"
+        className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90 disabled:opacity-60"
       >
         {pending ? "Joining…" : "Join trip"}
       </button>
