@@ -31,7 +31,19 @@ export type Place = {
   area: PlaceArea | null;
 };
 
+/**
+ * What an answer is kept under. Change the number when the same words should
+ * find different places, so old answers aren't reused.
+ */
+export const searchKey = (query: string) => `2:${query}`;
+
 const SHOWN = 6;
+/** Below this the provider is guessing: it offers Berlin for "bali". */
+const SURE = 0.2;
+/** How well known a place with no category must be. The Eiffel Tower has none, and scores 0.62. */
+const FAMOUS = 0.4;
+/** What a name that is exactly the words typed is worth, on the same scale. */
+const EXACT = 0.3;
 
 /**
  * What a trip can be to. No streets, buildings or postcodes: a public trip
@@ -71,8 +83,18 @@ function kindOf(row: Record<string, unknown>): PlaceKind | null {
   if (type !== "amenity" && type !== "unknown") return null;
   const category = text(Array.isArray(row.category) ? row.category[0] : row.category);
   if (category !== null) return under(category, SIGHTS) && !under(category, TOO_EXACT) ? "landmark" : null;
-  // Islands have no category of their own. Anything on a street isn't one.
+  if (type === "amenity") return fameOf(row) >= FAMOUS ? "landmark" : null;
+  // Anything on a street isn't an island or the like.
   return type === "unknown" && !row.street && !row.housenumber && !row.postcode ? "landmark" : null;
+}
+
+const rankOf = (row: Record<string, unknown>) => (row.rank ?? {}) as Record<string, unknown>;
+
+/** How well known a place is, 0 to 1. Some have only `popularity`, which goes to 10. */
+function fameOf(row: Record<string, unknown>): number {
+  const { importance, popularity } = rankOf(row);
+  if (inRange(importance, 1) && importance > 0) return importance;
+  return inRange(popularity, 100) ? Math.min(popularity / 10, 1) : 0;
 }
 
 function text(value: unknown): string | null {
@@ -109,15 +131,34 @@ function labelOf(name: string, within: (string | null)[]): string {
   return Array.from(parts.join(", ")).slice(0, TRIP_DESTINATION_MAX).join("").trim();
 }
 
-/** The places in a provider's reply, best first. It's outside data: anything odd is dropped. */
-export function readPlaces(reply: unknown): Place[] {
-  const rows = (reply as { results?: unknown } | null)?.results;
-  if (!Array.isArray(rows)) return [];
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The rows worth reading: the best known first, with a boost for the exact name. */
+function ranked(replies: unknown[], query: string): Record<string, unknown>[] {
+  const typed = plain(query);
+  return replies
+    .flatMap((reply) => {
+      const rows = (reply as { results?: unknown } | null)?.results;
+      return Array.isArray(rows) ? (rows as unknown[]) : [];
+    })
+    .filter((row): row is Record<string, unknown> => typeof row === "object" && row !== null)
+    .filter((row) => {
+      const { confidence } = rankOf(row);
+      return typeof confidence !== "number" || confidence >= SURE;
+    })
+    .map((row) => {
+      const name = text(row.name);
+      return { row, score: fameOf(row) + (name !== null && plain(name) === typed ? EXACT : 0) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map(({ row }) => row);
+}
+
+/** The places in the provider's replies, best first. It's outside data: anything odd is dropped. */
+export function readPlaces(replies: unknown[], query: string): Place[] {
   const places: Place[] = [];
-  for (const row of rows as unknown[]) {
+  for (const r of ranked(replies, query)) {
     if (places.length === SHOWN) break;
-    if (typeof row !== "object" || row === null) continue;
-    const r = row as Record<string, unknown>;
     const kind = kindOf(r);
     if (kind === null || !inRange(r.lat, 90) || !inRange(r.lon, 180)) continue;
     const [country, state, county, city] = [r.country, r.state, r.county, r.city].map(text);
