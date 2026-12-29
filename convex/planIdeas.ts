@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { action, internalMutation } from "./_generated/server";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { charLength, hasControlChars, trimLine } from "./lib/text";
 import { membership, normalizeId } from "./lib/trips";
+import { callerOf } from "./plan";
 
 /**
  * Starter ideas for a trip's things-to-do board, written by Claude (ADR 0008).
@@ -85,9 +85,8 @@ export const suggest = action({
   returns: v.object({ status: v.string(), added: v.number() }),
   handler: async (ctx, args): Promise<{ status: string; added: number }> => {
     const fail = (status: string) => ({ status, added: 0 });
-    const identity = await ctx.auth.getUserIdentity();
-    if (identity === null) return fail("unauthorized");
-    const userId = identity.subject.split("|")[0] as Id<"users">;
+    const userId = await callerOf(ctx);
+    if (userId === null) return fail("unauthorized");
     const key = process.env.ANTHROPIC_API_KEY;
     if (!key) return fail("not_set_up");
     const trip = await ctx.runMutation(internal.planIdeas.begin, { userId, tripId: args.tripId });
