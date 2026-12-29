@@ -35,7 +35,7 @@ export type Place = {
  * What an answer is kept under. Change the number when the same words should
  * find different places, so old answers aren't reused.
  */
-export const searchKey = (query: string) => `2:${query}`;
+export const searchKey = (query: string) => `3:${query}`;
 
 const SHOWN = 6;
 /** Below this the provider is guessing: it offers Berlin for "bali". */
@@ -83,7 +83,12 @@ function kindOf(row: Record<string, unknown>): PlaceKind | null {
   if (type !== "amenity" && type !== "unknown") return null;
   const category = text(Array.isArray(row.category) ? row.category[0] : row.category);
   if (category !== null) return under(category, SIGHTS) && !under(category, TOO_EXACT) ? "landmark" : null;
-  if (type === "amenity") return fameOf(row) >= FAMOUS ? "landmark" : null;
+  if (type === "amenity") {
+    // However famous, "10 Downing Street" is an address.
+    const street = text(row.street);
+    const address = street !== null && plain(text(row.name) ?? "").includes(plain(street));
+    return fameOf(row) >= FAMOUS && !address ? "landmark" : null;
+  }
   // Anything on a street isn't an island or the like.
   return type === "unknown" && !row.street && !row.housenumber && !row.postcode ? "landmark" : null;
 }
@@ -133,10 +138,15 @@ function labelOf(name: string, within: (string | null)[]): string {
 
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The rows worth reading: the best known first, with a boost for the exact name. */
+/**
+ * The rows worth reading: the best known first, with a boost for the exact
+ * name. One place can come twice with very different scores ("London" 0.20,
+ * "Greater London" 0.89), so a row is as well known as any longer-named one
+ * in the same spot.
+ */
 function ranked(replies: unknown[], query: string): Record<string, unknown>[] {
   const typed = plain(query);
-  return replies
+  const rows = replies
     .flatMap((reply) => {
       const rows = (reply as { results?: unknown } | null)?.results;
       return Array.isArray(rows) ? (rows as unknown[]) : [];
@@ -146,9 +156,14 @@ function ranked(replies: unknown[], query: string): Record<string, unknown>[] {
       const { confidence } = rankOf(row);
       return typeof confidence !== "number" || confidence >= SURE;
     })
-    .map((row) => {
-      const name = text(row.name);
-      return { row, score: fameOf(row) + (name !== null && plain(name) === typed ? EXACT : 0) };
+    .map((row) => ({ row, name: plain(text(row.name) ?? ""), fame: fameOf(row) }));
+  const near = (a: unknown, b: unknown) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 0.2;
+  return rows
+    .map(({ row, name, fame }) => {
+      const same = rows.filter(
+        (other) => name !== "" && other.name.includes(name) && near(other.row.lat, row.lat) && near(other.row.lon, row.lon),
+      );
+      return { row, score: Math.max(fame, ...same.map((other) => other.fame)) + (name === typed ? EXACT : 0) };
     })
     .sort((a, b) => b.score - a.score)
     .map(({ row }) => row);
