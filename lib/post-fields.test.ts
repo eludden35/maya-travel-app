@@ -7,6 +7,7 @@ import {
   CAPTION_MAX,
   COMMENT_MAX,
   DECISION_NOTE_MAX,
+  MESSAGE_MAX,
   PHOTOS_MAX,
   POST_BODY_MAX,
   readDecisionNote,
@@ -53,6 +54,7 @@ describe("limits", () => {
     expect(posts).toContain(`ALT_MAX = ${ALT_MAX};`);
     expect(posts).toContain(`MAX_PHOTOS = ${PHOTOS_MAX};`);
     expect(source("comments.ts")).toContain(`COMMENT_MAX = ${COMMENT_MAX};`);
+    expect(source("messages.ts")).toContain(`MESSAGE_MAX = ${MESSAGE_MAX};`);
     expect(source("lib/reports.ts")).toContain(`isValidMultilineText(note, ${REPORT_NOTE_MAX})`);
     expect(source("reports.ts")).toContain(`isValidMultilineText(note, ${DECISION_NOTE_MAX})`);
   });

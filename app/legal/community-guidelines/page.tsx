@@ -211,7 +211,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-secondary">
         Section {number}
       </p>
       <h2 className="font-display text-xl sm:text-2xl leading-snug">

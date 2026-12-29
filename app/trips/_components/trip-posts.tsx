@@ -45,7 +45,7 @@ export async function TripPosts({
         </h2>
         <Link
           href={`/compose?trip=${tripId}`}
-          className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember px-4 text-sm font-medium text-paper hover:bg-ember/90"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md bg-ember-deep px-4 text-sm font-medium text-paper hover:bg-ember-deep/90"
         >
           <PhotoIcon className="h-4 w-4" /> Write a postcard
         </Link>

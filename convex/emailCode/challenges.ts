@@ -10,6 +10,16 @@ export const MAX_ATTEMPTS = 5;
 const SEND_LIMIT = 5;
 const SEND_WINDOW_MS = 15 * 60 * 1000;
 
+/**
+ * Codes sent in a day (UTC) across every address, so nobody can run up the
+ * email bill or use the sign-in form to flood strangers. Addresses that have
+ * never signed in have their own, smaller share: using that up doesn't lock
+ * out the people already here.
+ */
+const DAILY_LIMIT = 500;
+const DAILY_LIMIT_NEW = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Lowercase and trim; `null` when it isn't an address. */
@@ -72,6 +82,28 @@ export const start = mutation({
         retryAfterMs: windowStart + SEND_WINDOW_MS - now,
       };
     }
+
+    const owner = await ctx.db
+      .query("owners")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+    const dayStart = now - (now % DAY_MS);
+    const day = await ctx.db
+      .query("dailySends")
+      .withIndex("by_day", (q) => q.eq("dayStart", dayStart))
+      .unique();
+    const [total, toNew] = [day?.total ?? 0, day?.toNew ?? 0];
+    if (total >= DAILY_LIMIT || (owner === null && toNew >= DAILY_LIMIT_NEW)) {
+      return {
+        ok: false as const,
+        error: "rate_limited" as const,
+        retryAfterMs: dayStart + DAY_MS - now,
+      };
+    }
+    const today = { total: total + 1, toNew: toNew + (owner === null ? 1 : 0) };
+    if (day === null) await ctx.db.insert("dailySends", { dayStart, ...today });
+    else await ctx.db.patch(day._id, today);
+
     if (counter === null) {
       await ctx.db.insert("sends", { email, windowStart, count: 1 });
     } else {
@@ -181,6 +213,26 @@ export const cleanup = mutation({
         await ctx.db.delete(send._id);
       }
     }
+    for (const day of await ctx.db.query("dailySends").take(500)) {
+      if (day.dayStart + DAY_MS <= now) {
+        await ctx.db.delete(day._id);
+      }
+    }
+    return null;
+  },
+});
+
+/** The account is gone: its address belongs to nobody now. */
+export const forgetOwner = mutation({
+  args: { userId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    for (const owner of await ctx.db
+      .query("owners")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .take(10)) {
+      await ctx.db.delete(owner._id);
+    }
     return null;
   },
 });
@@ -190,7 +242,7 @@ export const reset = mutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
-    for (const table of ["challenges", "owners", "sends"] as const) {
+    for (const table of ["challenges", "owners", "sends", "dailySends"] as const) {
       for (const row of await ctx.db.query(table).take(4000)) {
         await ctx.db.delete(row._id);
       }

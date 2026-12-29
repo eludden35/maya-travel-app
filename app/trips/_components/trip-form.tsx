@@ -380,7 +380,7 @@ export function TripForm({
           <button
             type="submit"
             disabled={pending}
-            className="flex-1 h-12 rounded-md bg-ember text-paper font-medium hover:bg-ember/90 disabled:opacity-60"
+            className="flex-1 h-12 rounded-md bg-ember-deep text-paper font-medium hover:bg-ember-deep/90 disabled:opacity-60"
           >
             {pending ? pendingLabel : submitLabel}
           </button>

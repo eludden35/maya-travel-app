@@ -40,6 +40,7 @@ export const reportStatus = v.union(
 export const reportTarget = v.union(
   v.literal("trip_post"),
   v.literal("comment"),
+  v.literal("message"),
   v.literal("profile"),
   v.literal("trip"),
 );
@@ -50,6 +51,24 @@ export const postAudience = v.union(
   v.literal("public"),
 );
 export const imageUse = v.union(v.literal("avatar"), v.literal("cover"), v.literal("post"));
+
+export const notificationCategory = v.union(
+  v.literal("social"),
+  v.literal("trips"),
+  v.literal("money"),
+);
+export const notificationKind = v.union(
+  v.literal("follow"),
+  v.literal("reaction"),
+  v.literal("comment"),
+  v.literal("taken_down"),
+  v.literal("trip_join"),
+  v.literal("join_request"),
+  v.literal("join_accepted"),
+  v.literal("expense_added"),
+  v.literal("payment_recorded"),
+  v.literal("payment_reminder"),
+);
 
 export default defineSchema({
   /** One row per signed-in person. `email` is the verified sign-in address. */
@@ -74,7 +93,8 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_handle", ["handle"])
-    .index("by_discoverable", ["isDiscoverable"]),
+    .index("by_discoverable", ["isDiscoverable"])
+    .searchIndex("search_name", { searchField: "displayName", filterFields: ["isDiscoverable"] }),
 
   follows: defineTable({
     followerId: v.id("users"),
@@ -94,7 +114,9 @@ export default defineSchema({
   mutes: defineTable({
     muterId: v.id("users"),
     mutedId: v.id("users"),
-  }).index("by_muter_muted", ["muterId", "mutedId"]),
+  })
+    .index("by_muter_muted", ["muterId", "mutedId"])
+    .index("by_muted", ["mutedId"]),
 
   /** Fixed-window write counters. Rules live in convex/lib/rateLimit.ts. */
   rateLimitCounters: defineTable({
@@ -137,8 +159,40 @@ export default defineSchema({
     /** The words on the trip's postage stamp; derived when unset. */
     stamp: v.optional(v.string()),
     coverImageId: v.optional(v.id("images")),
+    /** Where the destination is, looked up after it's saved (convex/places.ts). */
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
     updatedAt: v.number(),
-  }).index("by_organizer", ["organizerId"]),
+  })
+    .index("by_organizer", ["organizerId"])
+    .index("by_visibility_end", ["visibility", "endDate"])
+    .searchIndex("search_name", { searchField: "name", filterFields: ["visibility"] })
+    .searchIndex("search_destination", {
+      searchField: "destination",
+      filterFields: ["visibility"],
+    }),
+
+  /** Destinations already looked up. No coordinates: nothing was found. */
+  places: defineTable({
+    query: v.string(),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+  }).index("by_query", ["query"]),
+
+  /** One row: when the next lookup may go out (one a second, app-wide). */
+  placePace: defineTable({ nextAt: v.number() }),
+
+  /** Someone asking to join a public trip. */
+  joinRequests: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    note: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("accepted"), v.literal("declined")),
+    decidedAt: v.optional(v.number()),
+  })
+    .index("by_trip_user", ["tripId", "userId"])
+    .index("by_trip_status", ["tripId", "status"])
+    .index("by_user", ["userId"]),
 
   tripMembers: defineTable({
     tripId: v.id("trips"),
@@ -249,6 +303,52 @@ export default defineSchema({
     .index("by_post_user", ["postId", "userId", "kind"])
     .index("by_user_kind", ["userId", "kind"]),
 
+  /** In-app alerts (convex/lib/notify.ts). Never holds an amount. */
+  notifications: defineTable({
+    userId: v.id("users"),
+    kind: notificationKind,
+    category: notificationCategory,
+    /** Who did it, latest first. Empty when it was the moderators. */
+    actorIds: v.array(v.id("users")),
+    count: v.number(),
+    postId: v.optional(v.id("tripPosts")),
+    tripId: v.optional(v.id("trips")),
+    /** Unread alerts with the same key are one line. */
+    foldKey: v.string(),
+    read: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId", "updatedAt"])
+    .index("by_user_category", ["userId", "category", "updatedAt"])
+    .index("by_user_read", ["userId", "read", "updatedAt"])
+    .index("by_user_fold", ["userId", "foldKey", "updatedAt"])
+    .index("by_updated", ["updatedAt"]),
+
+  /** Direct messages (ADR 0005). `pair` is both user ids, sorted. */
+  conversations: defineTable({ pair: v.string() }).index("by_pair", ["pair"]),
+
+  /** One person's side of a conversation: two rows each. */
+  conversationMembers: defineTable({
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+    otherId: v.id("users"),
+    unread: v.number(),
+    latestAt: v.number(),
+  })
+    .index("by_conversation_user", ["conversationId", "userId"])
+    .index("by_user_latest", ["userId", "latestAt"])
+    .index("by_user_unread", ["userId", "unread"]),
+
+  messages: defineTable({
+    conversationId: v.id("conversations"),
+    senderId: v.id("users"),
+    body: v.string(),
+    /** What it's about: a trip both people are on. */
+    tripId: v.optional(v.id("trips")),
+    takenDownAt: v.optional(v.number()),
+    takenDownBy: v.optional(v.id("users")),
+  }).index("by_conversation", ["conversationId"]),
+
   /**
    * One report per reporter per target. `reportedText` keeps what was
    * reported even after the post is deleted. A reporter never sees
@@ -272,14 +372,16 @@ export default defineSchema({
     .index("by_decided_at", ["decidedAt"])
     .index("by_reporter_target", ["reporterId", "targetType", "targetId"])
     .index("by_target_status", ["targetType", "targetId", "status"])
-    .index("by_trip", ["tripId"]),
+    .index("by_trip", ["tripId"])
+    .index("by_author", ["targetAuthorId"]),
 
   /**
    * Photos (ADR 0004), stripped of EXIF before upload. `attached` once a
    * post, a trip or a profile uses it; the rest are swept after a day.
    */
   images: defineTable({
-    uploaderId: v.id("users"),
+    /** Unset on a cover whose uploader deleted their account. */
+    uploaderId: v.optional(v.id("users")),
     storageId: v.id("_storage"),
     use: imageUse,
     attached: v.boolean(),

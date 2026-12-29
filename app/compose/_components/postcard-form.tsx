@@ -245,7 +245,7 @@ export function PostcardForm({
         <button
           type="submit"
           disabled={pending || uploading || broken || photos.length === 0 || caption.trim() === ""}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-ember font-medium text-paper hover:bg-ember/90 disabled:opacity-60"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-ember-deep font-medium text-paper hover:bg-ember-deep/90 disabled:opacity-60"
         >
           <SendIcon className="h-4 w-4" />
           {pending ? "Sending…" : uploading ? "Uploading photos…" : "Mail it"}

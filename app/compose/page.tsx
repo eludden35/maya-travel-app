@@ -46,7 +46,7 @@ export default async function ComposePage({
             >
               <TripStamp trip={trip} className="shrink-0" />
               <span className="min-w-0">
-                <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember">
+                <span className="block truncate font-display text-lg leading-tight text-ink group-hover:text-ember-deep">
                   {trip.name}
                 </span>
                 <span className="block text-xs text-secondary">
@@ -67,7 +67,7 @@ export default async function ComposePage({
             action={
               <Link
                 href="/trips/new"
-                className="inline-flex min-h-11 items-center rounded-md bg-ember px-5 text-sm font-medium text-paper hover:bg-ember/90"
+                className="inline-flex min-h-11 items-center rounded-md bg-ember-deep px-5 text-sm font-medium text-paper hover:bg-ember-deep/90"
               >
                 Plan a trip
               </Link>

@@ -17,7 +17,7 @@ import { statusResult, type Failure } from "@/lib/rpc-result";
  * never its other posts, and never an amount (test plan S6-N4).
  */
 
-export type ReportTarget = "trip_post" | "comment" | "profile" | "trip";
+export type ReportTarget = "trip_post" | "comment" | "message" | "profile" | "trip";
 
 export type FileReportResult =
   | { ok: true }
@@ -54,6 +54,8 @@ function sendReport(target: ReportTarget, id: string, report: { reason: string; 
       return runMutation(api.posts.report, { postId: id, ...report }, "fileReport");
     case "comment":
       return runMutation(api.comments.report, { commentId: id, ...report }, "fileReport");
+    case "message":
+      return runMutation(api.messages.report, { messageId: id, ...report }, "fileReport");
     case "profile":
       return runMutation(api.profiles.report, { profileId: id, ...report }, "fileReport");
     case "trip":

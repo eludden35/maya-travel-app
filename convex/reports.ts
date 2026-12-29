@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { callerIsModerator, currentUserId, profileOf } from "./lib/auth";
 import { dropImage, imageUrl } from "./lib/media";
+import { notify } from "./lib/notify";
 import { photoRows } from "./lib/posts";
 import { countComment, openReportsOn, refreshHidden } from "./lib/reports";
 import { cleanMultilineText, isValidMultilineText } from "./lib/text";
@@ -68,6 +69,12 @@ async function targetView(ctx: QueryCtx, report: Doc<"reports">): Promise<Target
       const state =
         comment.takenDownAt !== undefined ? "taken_down" : comment.hiddenAt !== undefined ? "hidden" : "up";
       return { state, photos: [] };
+    }
+    case "message": {
+      const id = normalizeId(ctx, "messages", report.targetId);
+      const message = id ? await ctx.db.get(id) : null;
+      if (message === null) return GONE;
+      return { state: message.takenDownAt !== undefined ? "taken_down" : "up", photos: [] };
     }
     case "profile": {
       const id = normalizeId(ctx, "users", report.targetId);
@@ -195,7 +202,7 @@ export const decide = mutation({
 });
 
 /**
- * A post or comment disappears for everyone but its author. A profile loses its photo
+ * A post, comment or message disappears for everyone but its author. A profile loses its photo
  * and bio. A trip goes private, for its members only, and loses its cover.
  */
 async function takeDown(ctx: MutationCtx, report: Doc<"reports">, moderatorId: Id<"users">) {
@@ -206,6 +213,7 @@ async function takeDown(ctx: MutationCtx, report: Doc<"reports">, moderatorId: I
       const post = id ? await ctx.db.get(id) : null;
       if (post !== null && post.takenDownAt === undefined) {
         await ctx.db.patch(post._id, { takenDownAt: now, takenDownBy: moderatorId });
+        await notify(ctx, { userId: post.authorId, kind: "taken_down", postId: post._id });
       }
       return;
     }
@@ -214,7 +222,16 @@ async function takeDown(ctx: MutationCtx, report: Doc<"reports">, moderatorId: I
       const comment = id ? await ctx.db.get(id) : null;
       if (comment === null || comment.takenDownAt !== undefined) return;
       await ctx.db.patch(comment._id, { takenDownAt: now, takenDownBy: moderatorId });
+      await notify(ctx, { userId: comment.authorId, kind: "taken_down", postId: comment.postId });
       if (comment.hiddenAt === undefined) await countComment(ctx, comment.postId, -1);
+      return;
+    }
+    case "message": {
+      const id = normalizeId(ctx, "messages", report.targetId);
+      const message = id ? await ctx.db.get(id) : null;
+      if (message !== null && message.takenDownAt === undefined) {
+        await ctx.db.patch(message._id, { takenDownAt: now, takenDownBy: moderatorId });
+      }
       return;
     }
     case "profile": {

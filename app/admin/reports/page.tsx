@@ -28,6 +28,7 @@ const NOTE_STATE: Record<string, string> = {
 const TARGET: Record<ReportTarget, string> = {
   trip_post: "post",
   comment: "comment",
+  message: "message",
   profile: "profile",
   trip: "trip",
 };
@@ -36,6 +37,7 @@ const TARGET: Record<ReportTarget, string> = {
 const EFFECT: Record<ReportTarget, string> = {
   trip_post: "Taking it down hides it from everyone but its author.",
   comment: "Taking it down hides it from everyone but its author.",
+  message: "Taking it down hides it from the person who got it.",
   profile: "Taking it down removes the photo and the bio. The name and account stay.",
   trip: "Taking it down makes the trip private and removes its cover.",
 };
@@ -204,7 +206,8 @@ function OpenReport({ report }: { report: ReportRow }) {
             {report.author_handle ? (
               <span className="font-mono text-xs"> @{report.author_handle}</span>
             ) : null}
-            {report.target_type === "profile" ? null : (
+            {report.target_type === "message" ? " in a direct message" : null}
+            {report.target_type === "profile" || report.target_type === "message" ? null : (
               <>
                 {" in "}
                 <span className="text-ink">{report.trip_name ?? "a deleted trip"}</span>

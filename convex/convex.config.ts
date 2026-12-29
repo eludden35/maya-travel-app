@@ -29,6 +29,9 @@ const app = defineApp({
     // ("pat@example.com") or whole domains ("@example.com"). Read alongside
     // the onboardingAllowlist table, so access can change from the dashboard.
     ONBOARDING_ALLOWLIST: v.optional(v.string()),
+    // A geocoder with Nominatim's API, for when the public one is outgrown
+    // (convex/places.ts). Unset: nominatim.openstreetmap.org.
+    GEOCODER_URL: v.optional(v.string()),
     // Enables convex/testing.ts (e2e hooks). Local and CI deployments only.
     E2E_TESTING: v.optional(v.string()),
   },

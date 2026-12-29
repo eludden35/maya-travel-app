@@ -23,6 +23,7 @@ export function ReportButton({
   what,
   authorName,
   reported,
+  small = false,
 }: {
   target: ReportTarget;
   id: string;
@@ -30,6 +31,8 @@ export function ReportButton({
   what: string;
   authorName: string;
   reported: boolean;
+  /** Small text, under a comment or message. */
+  small?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [state, formAction, pending] = useActionState(fileReportAction.bind(null, target, targetId), {
@@ -41,10 +44,12 @@ export function ReportButton({
   const id = useId();
   const close = () => dialogRef.current?.close();
 
+  const size = small ? "px-2 text-xs" : "px-3 text-sm";
+
   return (
     <>
       {reported ? (
-        <span className="shrink-0 inline-flex items-center min-h-11 px-3 text-sm text-secondary">
+        <span className={`shrink-0 inline-flex items-center min-h-11 text-secondary ${size}`}>
           Reported
         </span>
       ) : (
@@ -53,7 +58,7 @@ export function ReportButton({
           aria-haspopup="dialog"
           aria-label={`Report ${authorName}'s ${what}`}
           onClick={() => dialogRef.current?.showModal()}
-          className="shrink-0 h-11 px-3 rounded-md text-sm text-secondary hover:text-ink hover:bg-paper"
+          className={`shrink-0 h-11 rounded-md text-secondary hover:text-ink hover:bg-paper ${size}`}
         >
           Report
         </button>
@@ -75,7 +80,7 @@ export function ReportButton({
               type="button"
               autoFocus
               onClick={close}
-              className="h-12 rounded-md bg-ember text-ink font-medium hover:opacity-90"
+              className="h-12 rounded-md bg-ember-deep text-paper font-medium hover:opacity-90"
             >
               Done
             </button>
