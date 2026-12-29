@@ -1,3 +1,13 @@
+# Real places for trips (ADR 0009)
+
+**Decision:** founder, 2026-12-29. A trip's destination is picked from places that exist, and public trips need one.
+
+- [x] Search on the server (Geoapify), saved places with our own ids, picker with a pin preview, trip page map, privacy page.
+- [ ] Founder: create a Geoapify account and set `GEOAPIFY_API_KEY` on Convex **before** merging, or nobody can pick a place.
+- [ ] With the key set: check that an island, a national park and a landmark can be found.
+
+---
+
 # Trip planning (ADR 0008)
 
 **Decision:** founder, 2026-12-29. Plan the whole trip in the app, in five phases, one PR each. The plan is the "Jettison trip planning plan" doc.

@@ -46,5 +46,5 @@ A public money-shaped artifact (say, a charity trip's total) needs its own table
 
 ## Secrets
 
-- Server secrets live on the Convex deployment (`npx convex env set`), read through `env` from `./_generated/server`: `RESEND_API_KEY`, `SENDER_EMAIL`. Never commit them, never put them behind `NEXT_PUBLIC_`.
+- Server secrets live on the Convex deployment (`npx convex env set`), read through `env` from `./_generated/server`: `RESEND_API_KEY`, `SENDER_EMAIL`, `GEOAPIFY_API_KEY`. Never commit them, never put them behind `NEXT_PUBLIC_`.
 - `CONVEX_DEPLOY_KEY` belongs to Vercel and CI only. `pnpm check:secrets` fails if a `"use client"` module can reach it or `lib/convex/*`.

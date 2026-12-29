@@ -50,19 +50,27 @@ async function trip(
     startDate: string;
     endDate: string;
     visibility: "private" | "public";
-    destination?: string;
-    lat?: number;
-    lng?: number;
+    destination: { name: string; country: string; lat: number; lng: number };
     vibes?: string[];
   },
   members: Id<"users">[],
 ): Promise<Id<"trips">> {
   const now = Date.now();
+  const { destination, ...rest } = details;
+  const { name, country, lat, lng } = destination;
+  const label = `${name}, ${country}`;
+  const placeId = await ctx.db.insert("geoPlaces", { key: `seed:${label}`, label, name, country, kind: "city", lat, lng });
+  // So these can be searched for without a Geoapify key (local development and end-to-end tests).
+  await ctx.db.insert("geoSearches", { query: name.toLowerCase(), placeIds: [placeId], expiresAt: now + 30 * 86_400_000 });
   const tripId = await ctx.db.insert("trips", {
     organizerId,
     currency: "USD",
     updatedAt: now,
-    ...details,
+    ...rest,
+    destination: label,
+    place: { id: placeId, kind: "city" },
+    lat,
+    lng,
   });
   await ctx.db.insert("tripMembers", { tripId, userId: organizerId, role: "organizer", joinedAt: now });
   for (const userId of members) {
@@ -129,9 +137,7 @@ export const run = internalMutation({
         startDate: "2026-12-04",
         endDate: "2026-12-07",
         visibility: "private",
-        destination: "Lisbon, Portugal",
-        lat: 38.7078,
-        lng: -9.1366,
+        destination: { name: "Lisbon", country: "Portugal", lat: 38.7078, lng: -9.1366 },
         vibes: ["City", "Food", "Slow"],
       },
       [bob],
@@ -144,9 +150,7 @@ export const run = internalMutation({
         startDate: "2027-03-12",
         endDate: "2027-03-15",
         visibility: "public",
-        destination: "Joshua Tree, California",
-        lat: 34.1347,
-        lng: -116.3131,
+        destination: { name: "Joshua Tree", country: "United States", lat: 34.1347, lng: -116.3131 },
         vibes: ["Desert", "Hike", "Stars"],
       },
       [],
@@ -171,9 +175,7 @@ export const run = internalMutation({
         startDate: "2027-06-10",
         endDate: "2027-06-17",
         visibility: "private",
-        destination: "Amalfi, Italy",
-        lat: 40.634,
-        lng: 14.6027,
+        destination: { name: "Amalfi", country: "Italy", lat: 40.634, lng: 14.6027 },
         vibes: ["Coast", "Food", "Family"],
       },
       [bob],

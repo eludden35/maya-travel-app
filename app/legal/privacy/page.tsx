@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-const LAST_UPDATED = "2026-12-19";
+const LAST_UPDATED = "2026-12-29";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · Jettison",
@@ -162,13 +162,15 @@ export default function PrivacyPolicyPage() {
               sign-in code emails.
             </li>
             <li>
-              <strong className="font-medium text-ink">OpenStreetMap</strong> —
-              turns a trip&rsquo;s destination into a point on the map. It gets
-              the destination only, not the trip or who is on it.
+              <strong className="font-medium text-ink">Geoapify</strong> —
+              finds real places as you type a trip&rsquo;s destination. It gets
+              the words you type there from our server, not the trip, who is on
+              it, or your IP address. We keep those words for about a month,
+              without your name, so we don&rsquo;t ask twice.
             </li>
             <li>
               <strong className="font-medium text-ink">OpenFreeMap</strong> —
-              the map&rsquo;s background. When you open the map, your browser
+              the map&rsquo;s background. When you open a map, your browser
               loads it from them, so they see your IP address.
             </li>
           </ul>

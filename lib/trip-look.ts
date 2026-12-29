@@ -18,12 +18,19 @@ export function stampLines(trip: {
   const source = trip.stamp ?? trip.destination ?? trip.name;
   const parts =
     trip.stamp === null && trip.destination?.includes(",")
-      ? [trip.destination.split(",")[0]!, trip.destination.split(",").at(-1)!]
+      ? placeWords(trip.destination)
       : pairUp(source.trim().split(/\s+/));
   const lines = parts
     .map((part) => clip(part.trim().toUpperCase()))
     .filter((part) => part.length > 0);
   return lines.length > 0 ? lines : ["JTSN"];
+}
+
+/** A place and what it's in: its country, or its region when the country is too long to print. */
+function placeWords(destination: string): string[] {
+  const [place, ...within] = destination.split(",").map((part) => part.trim());
+  const fits = within.toReversed().find((part) => Array.from(part).length <= STAMP_LINE_MAX);
+  return [place!, fits ?? within.at(-1)!];
 }
 
 /** Whole words over two lines, as many as fit. */

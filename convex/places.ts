@@ -1,100 +1,179 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { env, internalAction, internalMutation } from "./_generated/server";
+import { action, env, internalMutation } from "./_generated/server";
+import { profileOf } from "./lib/auth";
+import { placeArea, placeKind, readPlaces, type Place } from "./lib/places";
+import { consumeRateLimit } from "./lib/rateLimit";
+import { charLength, hasControlChars, trimLine } from "./lib/text";
+import { callerOf } from "./plan";
 
 /**
- * Where a trip's destination is on the map. Looked up once after the
- * organizer saves it, never as they type, from OpenStreetMap's Nominatim:
+ * Finding a real place for a trip (ADR 0009). As the organizer types, the
+ * app asks here and this asks Geoapify, so the key stays on the server.
  *
- *   https://operations.osmfoundation.org/policies/nominatim/
- *
- * That policy allows one request a second for the whole app, asks for an
- * identifying User-Agent, cached results and visible attribution (the map
- * shows it), and forbids autocomplete and bulk lookups. `claim` keeps the
- * pace across every user; `places` is the cache. A busier Jettison needs its
- * own geocoder: set GEOCODER_URL to a server with the same API.
+ * Each place found is kept in `geoPlaces`, and a trip is saved with that
+ * row's id. The browser never sends a name or a position, so a trip can only
+ * be somewhere this search found.
  */
 
-const PUBLIC_GEOCODER = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "Jettison trip planner (https://github.com/eludden35/maya-travel-app)";
-const PACE_MS = 1200;
+const GEOAPIFY = "https://api.geoapify.com/v1/geocode/autocomplete";
+const TIMEOUT_MS = 6_000;
+const QUERY_MIN = 2;
+const QUERY_MAX = 80;
+/** More than are shown, because streets and buildings are dropped. */
+const ASKED = 20;
+const KEPT_MS = 30 * 86_400_000;
+/** "Nothing found" is worth asking again sooner. */
+const EMPTY_KEPT_MS = 86_400_000;
 
-const keyOf = (destination: string) => destination.trim().toLowerCase().replace(/\s+/g, " ");
+const foundPlace = v.object({
+  id: v.string(),
+  label: v.string(),
+  kind: placeKind,
+  lat: v.number(),
+  lng: v.number(),
+  area: v.union(placeArea, v.null()),
+});
+type FoundPlace = (typeof foundPlace)["type"];
+type SearchResult = { status: string; places: FoundPlace[] };
 
-export const locate = internalAction({
-  /** `hasTurn` once it has waited its turn, so it isn't put off again. */
-  args: { tripId: v.id("trips"), hasTurn: v.optional(v.boolean()) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { tripId } = args;
-    const next = await ctx.runMutation(internal.places.claim, args);
-    if (next === null) return null;
-    const url = new URL(env.GEOCODER_URL ?? PUBLIC_GEOCODER);
-    url.search = new URLSearchParams({ q: next.query, format: "jsonv2", limit: "1" }).toString();
-    let point: { lat: number; lng: number } | null = null;
+/** Statuses: ok (maybe with no places), unauthorized, invalid_query, rate_limited, not_set_up, unavailable. */
+export const search = action({
+  args: { text: v.string() },
+  returns: v.object({ status: v.string(), places: v.array(foundPlace) }),
+  handler: async (ctx, args): Promise<SearchResult> => {
+    const fail = (status: string) => ({ status, places: [] });
+    const userId = await callerOf(ctx);
+    if (userId === null) return fail("unauthorized");
+    const query = trimLine(args.text).toLowerCase().replace(/\s+/g, " ");
+    const length = charLength(query);
+    if (length < QUERY_MIN || length > QUERY_MAX || hasControlChars(query)) return fail("invalid_query");
+    const key = env.GEOAPIFY_API_KEY;
+    const known: SearchResult | null = await ctx.runMutation(internal.places.begin, {
+      userId,
+      query,
+      canAsk: Boolean(key),
+    });
+    if (known !== null) return known;
+
+    let places: Place[];
     try {
-      const response = await fetch(url, {
-        headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
-      });
-      if (!response.ok) throw new Error(`status ${response.status}`);
-      const [hit] = (await response.json()) as { lat: string; lon: string }[];
-      const [lat, lng] = [Number(hit?.lat), Number(hit?.lon)];
-      if (hit && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) point = { lat, lng };
+      const url = new URL(env.GEOAPIFY_URL ?? GEOAPIFY);
+      url.search = new URLSearchParams({
+        text: query,
+        format: "json",
+        lang: "en",
+        limit: String(ASKED),
+        apiKey: key!,
+      }).toString();
+      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!response.ok) {
+        console.error("places.search: the provider answered", response.status);
+        return fail("unavailable");
+      }
+      places = readPlaces(await response.json());
     } catch (error) {
-      // Not remembered, so the next save tries again. The trip still lists.
-      console.warn("place lookup failed", error instanceof Error ? error.message : error);
-      return null;
+      // The name only: a message can carry the address, and the key is in it.
+      console.error("places.search failed", error instanceof Error ? error.name : "unknown");
+      return fail("unavailable");
     }
-    await ctx.runMutation(internal.places.remember, { tripId, query: next.query, point });
-    return null;
+    return { status: "ok", places: await ctx.runMutation(internal.places.remember, { query, places }) };
   },
 });
 
-/** What to look up now, or `null`: already known, not needed, or put off to keep the pace. */
-export const claim = internalMutation({
-  args: { tripId: v.id("trips"), hasTurn: v.optional(v.boolean()) },
-  returns: v.union(v.null(), v.object({ query: v.string() })),
-  handler: async (ctx, { tripId, hasTurn }) => {
-    const trip = await ctx.db.get(tripId);
-    if (!trip?.destination || trip.lat !== undefined) return null;
-    const query = keyOf(trip.destination);
+/** An answer already known, a refusal, or `null`: go and ask (and the caller has been charged for it). */
+export const begin = internalMutation({
+  args: { userId: v.id("users"), query: v.string(), canAsk: v.boolean() },
+  returns: v.union(v.null(), v.object({ status: v.string(), places: v.array(foundPlace) })),
+  handler: async (ctx, { userId, query, canAsk }) => {
+    const fail = (status: string) => ({ status, places: [] });
+    if ((await profileOf(ctx, userId)) === null) return fail("unauthorized");
     const known = await ctx.db
-      .query("places")
+      .query("geoSearches")
       .withIndex("by_query", (q) => q.eq("query", query))
       .first();
     if (known !== null) {
-      await ctx.db.patch(tripId, { lat: known.lat, lng: known.lng });
-      return null;
+      if (known.expiresAt > Date.now()) {
+        const rows = await Promise.all(known.placeIds.map((id) => ctx.db.get(id)));
+        return { status: "ok", places: rows.flatMap((row) => (row ? [{ ...shown(row), id: row._id as string }] : [])) };
+      }
+      await ctx.db.delete(known._id);
     }
-    if (hasTurn) return { query };
-    const now = Date.now();
-    const pace = await ctx.db.query("placePace").first();
-    const turn = Math.max(now, pace?.nextAt ?? 0);
-    if (pace === null) await ctx.db.insert("placePace", { nextAt: turn + PACE_MS });
-    else await ctx.db.patch(pace._id, { nextAt: turn + PACE_MS });
-    if (turn > now) {
-      await ctx.scheduler.runAt(turn, internal.places.locate, { tripId, hasTurn: true });
-      return null;
-    }
-    return { query };
+    if (!canAsk) return fail("not_set_up");
+    // Not `||`: both counters are charged every time.
+    const waits = [
+      await consumeRateLimit(ctx, userId, "place_search"),
+      await consumeRateLimit(ctx, userId, "place_search_daily"),
+    ];
+    return waits.some((wait) => wait > 0) ? fail("rate_limited") : null;
   },
 });
 
+const shown = (place: Pick<Place, "label" | "kind" | "lat" | "lng"> & { area?: Place["area"] }) => ({
+  label: place.label,
+  kind: place.kind,
+  lat: place.lat,
+  lng: place.lng,
+  area: place.area ?? null,
+});
+
+/** Keep what a search found and give each place its id. A place already kept is never changed. */
 export const remember = internalMutation({
   args: {
-    tripId: v.id("trips"),
     query: v.string(),
-    point: v.union(v.null(), v.object({ lat: v.number(), lng: v.number() })),
+    places: v.array(
+      v.object({
+        label: v.string(),
+        name: v.string(),
+        country: v.union(v.string(), v.null()),
+        kind: placeKind,
+        lat: v.number(),
+        lng: v.number(),
+        area: v.union(placeArea, v.null()),
+      }),
+    ),
   },
-  returns: v.null(),
-  handler: async (ctx, { tripId, query, point }) => {
-    await ctx.db.insert("places", { query, lat: point?.lat, lng: point?.lng });
-    const trip = await ctx.db.get(tripId);
-    // The organizer may have changed it meanwhile.
-    if (trip?.destination && keyOf(trip.destination) === query && point) {
-      await ctx.db.patch(tripId, point);
+  returns: v.array(foundPlace),
+  handler: async (ctx, { query, places }) => {
+    const found = [];
+    const placeIds = [];
+    for (const place of places) {
+      const key = `${place.kind}:${place.lat.toFixed(4)},${place.lng.toFixed(4)}:${place.label}`;
+      const row = await ctx.db
+        .query("geoPlaces")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .first();
+      const id =
+        row?._id ??
+        (await ctx.db.insert("geoPlaces", {
+          ...place,
+          key,
+          country: place.country ?? undefined,
+          area: place.area ?? undefined,
+        }));
+      placeIds.push(id);
+      found.push({ ...shown(row ?? place), id: id as string });
     }
-    return null;
+    await ctx.db.insert("geoSearches", {
+      query,
+      placeIds,
+      expiresAt: Date.now() + (places.length > 0 ? KEPT_MS : EMPTY_KEPT_MS),
+    });
+    return found;
+  },
+});
+
+/** Forget what people typed once the answer is out of date. */
+export const sweepSearches = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const stale = await ctx.db
+      .query("geoSearches")
+      .withIndex("by_expiry", (q) => q.lt("expiresAt", Date.now()))
+      .take(500);
+    for (const row of stale) await ctx.db.delete(row._id);
+    return stale.length;
   },
 });

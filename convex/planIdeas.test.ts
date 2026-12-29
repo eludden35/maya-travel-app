@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import { ideasPrompt, readIdeas } from "./planIdeas";
-import { addMembers, as, newMember, newTest } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest } from "./test.setup";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -15,7 +15,7 @@ type Any = any;
 async function setUp(destination: string | null = "Kyoto, Japan") {
   const t = newTest();
   const [ann, ben, dee] = await Promise.all(["ann", "ben", "dee"].map((h) => newMember(t, h)));
-  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Kyoto", currency: "USD", visibility: "private", ...(destination ? { destination } : {}) })).tripId!;
+  const tripId = (await as(t, ann!).mutation(api.trips.create, { name: "Kyoto", currency: "USD", visibility: "private", ...(destination ? { placeId: await newPlace(t, destination) } : {}) })).tripId!;
   await addMembers(t, tripId, ben!);
   return { t, ann: ann!, ben: ben!, dee: dee!, tripId };
 }

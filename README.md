@@ -45,6 +45,8 @@ To send real emails instead, verify a domain in Resend and set `RESEND_API_KEY`,
 
 Starter ideas on the Plan tab are written by Claude. They're off until you set `ANTHROPIC_API_KEY` on the deployment (`npx convex env set ANTHROPIC_API_KEY ...`); without it the "Suggest ideas" button isn't shown.
 
+Place search on the trip form comes from [Geoapify](https://www.geoapify.com/) (ADR 0009). Set `GEOAPIFY_API_KEY` on the deployment (`npx convex env set GEOAPIFY_API_KEY ...`). Without it only the seeded places can be found, by typing "lisbon", "joshua tree" or "amalfi", and other trips are saved as not decided yet.
+
 ## Scripts
 
 | Script | What it does |

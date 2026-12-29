@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { addMembers, as, newMember, newTest, newUpload, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, newUpload, type Test } from "./test.setup";
 
 /** Ann organizes; Ben is on the trip; Fay follows Ann; Sam is a stranger. */
 async function setup(t: Test, visibility: "private" | "unlisted" | "public" = "private") {
@@ -16,6 +16,7 @@ async function setup(t: Test, visibility: "private" | "unlisted" | "public" = "p
     name: "Kyoto",
     currency: "USD",
     visibility,
+    placeId: await newPlace(t),
   });
   await addMembers(t, tripId!, ben);
   await as(t, fay).mutation(api.social.follow, { profileId: ann });

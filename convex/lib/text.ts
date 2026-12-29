@@ -110,18 +110,11 @@ export const TRIP_VIBES = [
   "Slow",
 ] as const;
 
-/** Rules for how a trip looks on a postcard: destination, vibes and stamp. */
+/** Rules for how a trip looks on a postcard: vibes and stamp. */
 export function tripLookProblem(
-  destination: string | null,
   vibes: readonly string[],
   stamp: string | null,
-): "invalid_destination" | "invalid_vibes" | "invalid_stamp" | null {
-  if (
-    destination !== null &&
-    (charLength(destination) > TRIP_DESTINATION_MAX || hasControlChars(destination))
-  ) {
-    return "invalid_destination";
-  }
+): "invalid_vibes" | "invalid_stamp" | null {
   if (
     vibes.length > TRIP_VIBES_MAX ||
     new Set(vibes).size !== vibes.length ||

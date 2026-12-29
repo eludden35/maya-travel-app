@@ -139,7 +139,7 @@ describe("trips.cards", () => {
   });
 });
 
-describe("destination, vibes and stamp", () => {
+describe("vibes and stamp", () => {
   test("saved, trimmed and cleared; bad values refused", async () => {
     const t = newTest();
     const olivia = await newMember(t, "olivia");
@@ -147,25 +147,21 @@ describe("destination, vibes and stamp", () => {
     const made = await me.mutation(api.trips.create, {
       name: "Lisbon",
       currency: "USD",
-      destination: "  Lisbon, Portugal ",
       vibes: ["City", "Food"],
       stamp: "lis 27",
     });
     expect(made.status).toBe("ok");
     const tripId = made.tripId!;
     expect(await me.query(api.trips.get, { tripId })).toMatchObject({
-      destination: "Lisbon, Portugal",
       vibes: ["City", "Food"],
       stamp: "LIS 27",
     });
     expect(await me.mutation(api.trips.update, { tripId, name: "Lisbon" })).toBe("ok");
     expect(await me.query(api.trips.get, { tripId })).toMatchObject({
-      destination: null,
       vibes: [],
       stamp: null,
     });
     const update = (extra: object) => me.mutation(api.trips.update, { tripId, name: "Lisbon", ...extra });
-    expect(await update({ destination: "x".repeat(81) })).toBe("invalid_destination");
     expect(await update({ vibes: ["Nope"] })).toBe("invalid_vibes");
     expect(await update({ vibes: ["City", "City"] })).toBe("invalid_vibes");
     expect(await update({ vibes: ["City", "Food", "Slow", "Pool"] })).toBe("invalid_vibes");

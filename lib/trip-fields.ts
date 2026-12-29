@@ -13,6 +13,7 @@ import {
   TRIP_VIBES,
   TRIP_VIBES_MAX,
 } from "@/convex/lib/text";
+import { PLACE_KEPT } from "@/lib/place-types";
 import { CURRENCIES, type CurrencyCode } from "@/lib/money";
 
 // One list and one set of limits, shared with the Convex functions.
@@ -42,7 +43,8 @@ export type TripDetails = {
   description: string | null;
   startDate: string | null;
   endDate: string | null;
-  destination: string | null;
+  /** A place's id, `null` for not decided yet, `undefined` to leave it as it was. */
+  placeId: string | null | undefined;
   vibes: string[];
   stamp: string | null;
   visibility: "private" | "unlisted" | "public";
@@ -60,12 +62,13 @@ export const TRIP_VISIBILITIES = [
  * Lengths, date order and the currency are left to the RPC.
  */
 export function readTripDetails(formData: FormData): TripDetails {
+  const place = readText(formData, "place");
   return {
     name: readText(formData, "name"),
     description: readText(formData, "description") || null,
     startDate: readText(formData, "start_date") || null,
     endDate: readText(formData, "end_date") || null,
-    destination: readText(formData, "destination") || null,
+    placeId: place === PLACE_KEPT ? undefined : place || null,
     vibes: formData.getAll("vibe").filter((vibe) => typeof vibe === "string"),
     stamp: readText(formData, "stamp") || null,
     // Anything unexpected falls back to the closed setting.

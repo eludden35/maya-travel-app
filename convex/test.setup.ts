@@ -110,3 +110,10 @@ export async function addMembers(t: Test, tripId: string, ...userIds: Id<"users"
     }
   });
 }
+
+/** A place as if a search had found it: its id, to save a trip with. */
+export async function newPlace(t: Test, label = "Lisbon, Portugal", lat = 38.7, lng = -9.1): Promise<string> {
+  return await t.run(async (ctx) =>
+    ctx.db.insert("geoPlaces", { key: label, label, name: label.split(",")[0]!, kind: "city", lat, lng }),
+  );
+}

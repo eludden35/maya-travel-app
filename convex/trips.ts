@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { currentUserId, profileOf } from "./lib/auth";
@@ -8,6 +7,7 @@ import { claimImage, dropImage, imageUrl } from "./lib/media";
 import { deleteTripPlan } from "./lib/plan";
 import { deletePost } from "./lib/posts";
 import { consumeRateLimit } from "./lib/rateLimit";
+import { placeArea, placeKind } from "./lib/places";
 import { fileReport } from "./lib/reports";
 import { isSupportedCurrency, trimLine, tripDetailsProblem, tripLookProblem } from "./lib/text";
 import {
@@ -218,10 +218,28 @@ export const forProfile = query({
 
 export const get = query({
   args: { tripId: v.string() },
-  returns: v.union(tripRow, v.null()),
+  returns: v.union(
+    v.object({
+      ...tripRow.fields,
+      /** For the map. `null` until the organizer picks a place, even if there's typed text. */
+      place: v.union(
+        v.null(),
+        v.object({ lat: v.number(), lng: v.number(), kind: placeKind, area: v.union(placeArea, v.null()) }),
+      ),
+    }),
+    v.null(),
+  ),
   handler: async (ctx, { tripId }) => {
     const trip = await visibleTrip(ctx, tripId, await currentUserId(ctx));
-    return trip ? await toTripRow(ctx, trip) : null;
+    if (trip === null) return null;
+    const { place, lat, lng } = trip;
+    return {
+      ...(await toTripRow(ctx, trip)),
+      place:
+        place && lat !== undefined && lng !== undefined
+          ? { lat, lng, kind: place.kind, area: place.area ?? null }
+          : null,
+    };
   },
 });
 
@@ -326,7 +344,11 @@ const details = {
   description: v.optional(v.union(v.string(), v.null())),
   startDate: v.optional(v.union(v.string(), v.null())),
   endDate: v.optional(v.union(v.string(), v.null())),
-  destination: v.optional(v.union(v.string(), v.null())),
+  /**
+   * A place from `places.search`, by id; `null` for "not decided yet". Unset:
+   * none on a new trip, unchanged on an existing one.
+   */
+  placeId: v.optional(v.union(v.string(), v.null())),
   vibes: v.optional(v.array(v.string())),
   stamp: v.optional(v.union(v.string(), v.null())),
   /** Unset: private on a new trip, unchanged on an existing one. */
@@ -338,7 +360,6 @@ function cleanDetails(args: {
   description?: string | null;
   startDate?: string | null;
   endDate?: string | null;
-  destination?: string | null;
   vibes?: string[];
   stamp?: string | null;
 }) {
@@ -348,7 +369,6 @@ function cleanDetails(args: {
     description: description.length > 0 ? description : null,
     startDate: args.startDate ?? null,
     endDate: args.endDate ?? null,
-    destination: trimLine(args.destination) || null,
     vibes: args.vibes ?? [],
     stamp: trimLine(args.stamp).toUpperCase() || null,
   };
@@ -357,7 +377,7 @@ function cleanDetails(args: {
 function detailsProblem(d: ReturnType<typeof cleanDetails>) {
   return (
     tripDetailsProblem(d.name, d.description, d.startDate, d.endDate) ??
-    tripLookProblem(d.destination, d.vibes, d.stamp)
+    tripLookProblem(d.vibes, d.stamp)
   );
 }
 
@@ -368,9 +388,27 @@ function detailsFields(d: ReturnType<typeof cleanDetails>) {
     description: d.description ?? undefined,
     startDate: d.startDate ?? undefined,
     endDate: d.endDate ?? undefined,
-    destination: d.destination ?? undefined,
     vibes: d.vibes.length > 0 ? d.vibes : undefined,
     stamp: d.stamp ?? undefined,
+  };
+}
+
+/**
+ * The stored fields for where a trip is going, all from the server's own
+ * record of the place. An unknown id is refused, so nobody can make one up.
+ */
+async function placeFields(ctx: MutationCtx, rawId: string | null) {
+  if (rawId === null) {
+    return { destination: undefined, place: undefined, lat: undefined, lng: undefined };
+  }
+  const id = normalizeId(ctx, "geoPlaces", rawId);
+  const place = id === null ? null : await ctx.db.get(id);
+  if (place === null) return "invalid_place";
+  return {
+    destination: place.label,
+    place: { id: place._id, kind: place.kind, area: place.area },
+    lat: place.lat,
+    lng: place.lng,
   };
 }
 
@@ -387,6 +425,10 @@ export const create = mutation({
     const problem = detailsProblem(d);
     if (problem) return { status: problem, tripId: null };
     if (!isSupportedCurrency(args.currency)) return { status: "invalid_currency", tripId: null };
+    const where = await placeFields(ctx, args.placeId ?? null);
+    if (typeof where === "string") return { status: where, tripId: null };
+    const visibility = args.visibility ?? "private";
+    if (visibility === "public" && !where.place) return { status: "place_required", tripId: null };
     if ((await consumeRateLimit(ctx, userId, "trip_create")) > 0) {
       return { status: "rate_limited", tripId: null };
     }
@@ -394,12 +436,12 @@ export const create = mutation({
     const tripId = await ctx.db.insert("trips", {
       organizerId: userId,
       ...detailsFields(d),
-      visibility: args.visibility ?? "private",
+      ...where,
+      visibility,
       currency: args.currency,
       updatedAt: now,
     });
     await ctx.db.insert("tripMembers", { tripId, userId, role: "organizer", joinedAt: now });
-    if (d.destination) await ctx.scheduler.runAfter(0, internal.places.locate, { tripId });
     return { status: "ok", tripId };
   },
 });
@@ -432,18 +474,16 @@ export const update = mutation({
     const d = cleanDetails(args);
     const problem = detailsProblem(d);
     if (problem) return problem;
+    const where = args.placeId === undefined ? { place: found.trip.place } : await placeFields(ctx, args.placeId);
+    if (typeof where === "string") return where;
+    if ((args.visibility ?? found.trip.visibility) === "public" && !where.place) return "place_required";
     if ((await consumeRateLimit(ctx, userId, "trip_write")) > 0) return "rate_limited";
-    const moved = (d.destination ?? undefined) !== found.trip.destination;
     await ctx.db.patch(found.trip._id, {
       ...detailsFields(d),
-      ...(moved ? { lat: undefined, lng: undefined } : {}),
+      ...where,
       ...(args.visibility ? { visibility: args.visibility } : {}),
       updatedAt: Date.now(),
     });
-    // Also retries one that wasn't found, or failed, last time.
-    if (d.destination && (moved || found.trip.lat === undefined)) {
-      await ctx.scheduler.runAfter(0, internal.places.locate, { tripId: found.trip._id });
-    }
     return "ok";
   },
 });

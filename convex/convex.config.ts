@@ -29,9 +29,11 @@ const app = defineApp({
     // ("pat@example.com") or whole domains ("@example.com"). Read alongside
     // the onboardingAllowlist table, so access can change from the dashboard.
     ONBOARDING_ALLOWLIST: v.optional(v.string()),
-    // A geocoder with Nominatim's API, for when the public one is outgrown
-    // (convex/places.ts). Unset: nominatim.openstreetmap.org.
-    GEOCODER_URL: v.optional(v.string()),
+    // Place search on the trip form (convex/places.ts). Without it, a trip
+    // can only be saved as "not decided yet", so none can be public.
+    GEOAPIFY_API_KEY: v.optional(v.string()),
+    // A stand-in for Geoapify, for local and end-to-end testing.
+    GEOAPIFY_URL: v.optional(v.string()),
     // Enables convex/testing.ts (e2e hooks). Local and CI deployments only.
     E2E_TESTING: v.optional(v.string()),
   },

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { addMembers, as, newMember, newTest, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, type Test } from "./test.setup";
 
 /** Ann's public trip with a public post; Ben is on the trip, Sam isn't. */
 async function setup(t: Test) {
@@ -12,7 +12,7 @@ async function setup(t: Test) {
   const { tripId } = await as(t, ann).mutation(api.trips.create, {
     name: "Kyoto",
     currency: "USD",
-    visibility: "public",
+    visibility: "public", placeId: await newPlace(t),
   });
   await addMembers(t, tripId!, ben);
   const post = async (audience: "trip" | "public") =>

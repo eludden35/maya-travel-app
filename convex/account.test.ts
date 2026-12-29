@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, components } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
 import schema from "./schema";
-import { addMembers, as, newMember, newTest, newUpload, type Test } from "./test.setup";
+import { addMembers, as, newMember, newPlace, newTest, newUpload, type Test } from "./test.setup";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 async function trip(t: Test, who: Id<"users">, name: string) {
-  return (await as(t, who).mutation(api.trips.create, { name, currency: "USD", visibility: "public" })).tripId!;
+  return (await as(t, who).mutation(api.trips.create, { name, currency: "USD", visibility: "public", placeId: await newPlace(t) })).tripId!;
 }
 const leave = (t: Test, who: Id<"users">, confirm: string) =>
   as(t, who).mutation(api.account.deleteMine, { confirm });

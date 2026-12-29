@@ -1,6 +1,6 @@
 # ADR 0006: The map and place lookup
 
-- **Status:** Accepted, provider choice open to the founder
+- **Status:** Accepted for the map. The place lookup is superseded by [ADR 0009](0009-real-places.md)
 - **Date:** 2026-12-29
 - **Deciders:** Founder (a real interactive map); engineering (the providers)
 
